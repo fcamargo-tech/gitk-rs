@@ -619,6 +619,7 @@ fn about_dialog(app: &mut GitkApp, ctx: &Context) {
             ui.label("Gitk - a commit viewer for git");
             ui.add_space(6.0);
             ui.label("A Rust rewrite of gitk using egui.");
+            ui.label("Copyright © 2026 Felipe Camargo");
             ui.label("Original gitk: Copyright © 2005-2016 Paul Mackerras");
             ui.label("Use and redistribute under the terms of the GNU General Public License");
         });
