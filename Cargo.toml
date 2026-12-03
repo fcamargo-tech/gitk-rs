@@ -26,6 +26,12 @@ regex = "1.13"
 serde = { version = "1.0.229", features = ["derive"] }
 smallvec = "1.16"
 
+# On Wayland compositors that leave window decorations to the application
+# (WSLg, Weston, ...) winit's fallback title bar has crude placeholder buttons;
+# its Adwaita-style decorations look like a native GNOME window instead.
+[target.'cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
+
 [dev-dependencies]
 tempfile = "3"
 

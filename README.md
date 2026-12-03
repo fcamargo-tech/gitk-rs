@@ -90,7 +90,9 @@ cargo build --release
 
 On Linux the build needs nothing beyond a C toolchain. At run time it uses
 libX11/libxkbcommon (X11) or libwayland (Wayland), plus an OpenGL driver
-(Mesa).
+(Mesa). Some Wayland compositors (WSLg, Weston) leave the window's title bar
+to the application. There, gitk-rs draws an Adwaita-style one (winit's
+`wayland-csd-adwaita` feature).
 
 ### Development container
 
