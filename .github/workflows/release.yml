@@ -1,0 +1,75 @@
+# Builds the Debian package for a version tag (vX.Y.Z) and publishes it as a
+# GitHub release. The tag must match the version in Cargo.toml.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deb:
+    name: Debian package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the tag against Cargo.toml
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Lint and test
+        run: |
+          scripts/dev.sh cargo clippy --locked --all-targets -- -D warnings
+          scripts/dev.sh cargo test --locked
+
+      - name: Choose the package maintainer
+        env:
+          DEB_MAINTAINER: ${{ vars.DEB_MAINTAINER }}
+        run: |
+          # The repository variable DEB_MAINTAINER wins; otherwise use whoever
+          # made the tag. actions/checkout stores tags as lightweight ones, so
+          # fetch the annotated tag object first.
+          if [ -z "$DEB_MAINTAINER" ]; then
+            git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+            DEB_MAINTAINER="$(git for-each-ref --format='%(taggername) %(taggeremail)' "refs/tags/$GITHUB_REF_NAME")"
+            if [ -z "${DEB_MAINTAINER// /}" ]; then
+              DEB_MAINTAINER="$(git log -1 --format='%an <%ae>')"
+            fi
+          fi
+          echo "DEB_MAINTAINER=$DEB_MAINTAINER" >> "$GITHUB_ENV"
+
+      - name: Build the package
+        run: scripts/package-deb.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: target/debian
+        run: |
+          deb="$(basename "$(ls gitk-rs_*_amd64.deb)")"
+          sha256sum "$deb" > "$deb.sha256"
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" "$deb" "$deb.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+            exit 0
+          fi
+          sed -e "s|@REPOSITORY@|$GITHUB_REPOSITORY|g" -e "s|@TAG@|$tag|g" \
+              -e "s|@DEB@|$deb|g" -e "s|@SHA256@|$(cut -d ' ' -f 1 "$deb.sha256")|g" \
+              "$GITHUB_WORKSPACE/.github/release-notes.md" > notes.md
+          prerelease=()
+          case "$tag" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$tag" "$deb" "$deb.sha256" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "gitk-rs $VERSION" --notes-file notes.md \
+              --generate-notes "${prerelease[@]}"

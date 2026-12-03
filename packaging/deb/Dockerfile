@@ -19,10 +19,13 @@ RUN apt-get update \
         ca-certificates curl gcc libc6-dev dpkg-dev binutils \
     && rm -rf /var/lib/apt/lists/*
 
+# The container runs as the calling user: the (empty) cache directories must
+# be writable, and a named volume mounted on one inherits these permissions.
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
         | sh -s -- -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" \
     && cargo install --locked cargo-deb --version "^$CARGO_DEB_VERSION" \
     && rm -rf /usr/local/cargo/registry /usr/local/cargo/git \
+    && mkdir -p /usr/local/cargo/registry /usr/local/cargo/git \
     && chmod -R a+rwX /usr/local/cargo /usr/local/rustup
 
 WORKDIR /work
