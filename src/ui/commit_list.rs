@@ -379,18 +379,33 @@ fn paint_row(
     let bold = super::main_font_bold(&app.prefs);
     let mid = y + layout.row_h / 2.0;
 
+    let col0 = Rect::from_min_max(
+        pos2(layout.cols[0], y),
+        pos2(layout.cols[1] - 2.0, y + layout.row_h),
+    );
+    let text_painter = painter.with_clip_rect(col0.intersect(painter.clip_rect()));
+    let labels: Vec<&RefLabel> = app
+        .refs
+        .labels(&commit.id)
+        .iter()
+        .filter(|l| !(app.prefs.hide_remotes && l.kind == RefKind::Remote))
+        .collect();
+
     // Graph, clipped to its maximum width.
     let graph_right = layout.graph_x0 + layout.lane_w * f32::from(layout.max_lanes);
     let mut text_x = layout.graph_x0 + layout.lane_w;
-    let mut node = pos2(layout.lane_x(0), mid);
     if let Some(g) = app.graph.get(row) {
         let clip = Rect::from_min_max(
             pos2(layout.cols[0], y),
             pos2(graph_right.min(layout.cols[1]), y + layout.row_h),
         );
         let gp = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
-        node = paint_graph(&gp, colors, layout, g, y);
+        let node = paint_graph(&gp, colors, layout, g, y);
         text_x = layout.graph_x0 + layout.lane_w * f32::from(g.width.min(layout.max_lanes)) + 4.0;
+        if !labels.is_empty() {
+            // The line to the ref labels goes behind the node, as in gitk.
+            text_painter.line_segment([node, pos2(text_x + 2.0, mid)], Stroke::new(1.0, colors.fg));
+        }
         let r = (layout.row_h / 3.2).max(3.0);
         let fill = node_fill(colors, commit.kind, app.refs.head == Some(commit.id));
         let outline = Stroke::new(1.0, colors.node_outline);
@@ -411,21 +426,8 @@ fn paint_row(
         }
     }
 
-    let col0 = Rect::from_min_max(
-        pos2(layout.cols[0], y),
-        pos2(layout.cols[1] - 2.0, y + layout.row_h),
-    );
-    let text_painter = painter.with_clip_rect(col0.intersect(painter.clip_rect()));
-
     // Ref labels.
-    let labels: Vec<&RefLabel> = app
-        .refs
-        .labels(&commit.id)
-        .iter()
-        .filter(|l| !(app.prefs.hide_remotes && l.kind == RefKind::Remote))
-        .collect();
     if !labels.is_empty() {
-        let start_x = text_x;
         text_x = paint_labels(
             &text_painter,
             colors,
@@ -437,10 +439,6 @@ fn paint_row(
             y,
             layout.row_h,
             hits,
-        );
-        text_painter.line_segment(
-            [pos2(node.x, mid), pos2(start_x + 2.0, mid)],
-            Stroke::new(1.0, colors.fg),
         );
     }
 
