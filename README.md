@@ -1,0 +1,139 @@
+# gitk-rs
+
+A Rust rewrite of [gitk](https://git-scm.com/docs/gitk), the git repository
+browser. It keeps gitk's window layout, menus, context menus, dialogs and key
+bindings, and replaces Tcl/Tk with [egui](https://github.com/emilk/egui)
+(eframe, OpenGL via glow). It runs on Linux (X11 and Wayland), Windows and
+macOS.
+
+```
+┌ File Edit View Help ─────────────────────────────────────────────────────┐
+│ graph + headline + refs              │ author            │ date          │
+│ ...                                  │                   │               │
+├──────────────────────────────────────────────────────────────────────────┤
+│ Commit ID: [........]  ← →   Row [ n ] / [ m ]   status                  │
+│ Find ↓ ↑ commit [containing:▾] [.............] [Exact▾] [All fields▾]    │
+├─────────────────────────────────────────────┬────────────────────────────┤
+│ Search [....]                               │ (•) Patch ( ) Tree         │
+│ (•) Diff ( ) Old ( ) New  Lines of context  │ Comments                   │
+│ commit header, message and diff             │ file list                  │
+└─────────────────────────────────────────────┴────────────────────────────┘
+```
+
+Like gitk, it runs the `git` command-line tool for all repository access, so
+every revision and path syntax that `git log` accepts works unchanged.
+
+## Usage
+
+```
+gitk-rs [<options>] [<revision range>] [--] [<path>...]
+```
+
+Options go to `git log` (`--all`, `--since=2.weeks`, `--author=…`, `-n 100`,
+`v1.0..v2.0`, `--merge`, `--bisect`, …). gitk-rs itself also understands
+`--argscmd=<cmd>`, `--select-commit=<ref>`, `-h/--help` and `-V/--version`.
+Set `RUST_LOG=debug` for diagnostic logging.
+
+## Features
+
+- **Commit list**: lane graph with merge colours, the HEAD commit's node in
+  yellow, branch/remote/tag labels (the checked-out branch in bold), author and
+  date columns with draggable splitters, and the "local uncommitted changes" /
+  "changes checked in to index" rows. `--left-right` marks branch sides.
+  Large histories stream in the background; the graph is laid out
+  incrementally and only the visible rows are drawn.
+- **Details pane**: the commit header (author, committer, tags, parents,
+  children, branches, follows, precedes) with clickable commit ids and URLs,
+  followed by the diff. Options for Diff / Old version / New version, lines of
+  context, ignore space change, and line, markup-word or colour-word diffs.
+  It has incremental search, text selection, copy, "Show origin of this line"
+  and "Run git gui blame on this line".
+- **File list**: Patch mode (files in the diff, click to scroll) and Tree mode
+  (the commit's tree; click a file to view it). The context menu offers
+  highlight this too/only, external diff, blame parent commit and copy path.
+- **Find bar**: containing / touching paths / adding-removing string /
+  changing lines matching, with exact, ignore-case and regexp modes on all
+  fields or just one.
+- **Commit context menu**: diff this ↔ selected, make patch, create tag,
+  copy commit reference, write commit to file, create branch, cherry-pick,
+  reset HEAD branch (soft/mixed/hard), mark / return to mark / find
+  descendant / compare with mark / diff against mark, revert.
+  The branch label menu has check out, rename, remove and copy branch name.
+- **Views**: the gitk view editor (refs, author/committer/message filters,
+  pickaxe, dates, limit/skip, sort order, first parent, simple history, extra
+  arguments, paths, argscmd). Views marked "Remember this view" are saved.
+- **Preferences**: graph width limits, local changes, remote refs, auto-copy,
+  tab stop, near tags, diff limiting, external diff tool, web browser, date
+  format, a light and a dark theme, the interface, diff, highlight, label and
+  graph-line colours, and font sizes.
+- **Key bindings**: all of gitk's (Help → Key bindings), for example
+  `p/n`, `j/k`, `z/x`, `b/f`, `Space`, `/`, `Ctrl-F`, `Ctrl-S`, `F5`, `F4`.
+
+### Differences from gitk
+
+- Fonts: gitk-rs bundles DejaVu Sans and DejaVu Sans Mono, so text looks the
+  same on every platform. Preferences set font sizes, not font families.
+- The interface is in English only. gitk's translations are not included.
+- Update (F5) and Reload (Shift-F5) both reload the view and re-read refs.
+- Preferences and views are stored with eframe's persistence (in the platform's
+  application-data directory), not in `~/.config/git/gitk`.
+
+## Building
+
+gitk-rs needs Rust 1.100 or newer (edition 2024) and `git` on the `PATH` at
+run time.
+
+```sh
+cargo build --release
+./target/release/gitk-rs --all
+```
+
+On Linux the build needs nothing beyond a C toolchain. At run time it uses
+libX11/libxkbcommon (X11) or libwayland (Wayland), plus an OpenGL driver
+(Mesa).
+
+### Development container
+
+`scripts/dev.sh` runs everything in a Docker image (see `Dockerfile`) with a
+pinned toolchain, so the host needs only Docker:
+
+```sh
+scripts/dev.sh cargo build                 # any cargo command
+scripts/dev.sh cargo clippy --all-targets
+scripts/dev.sh cargo test
+scripts/dev.sh run --all                   # build and open the GUI on the host display
+GITK_RS_REPO=~/src/linux scripts/dev.sh run v6.0..v6.1   # browse another repository
+scripts/dev.sh shell                       # interactive shell in the container
+```
+
+`run` forwards the host display (X11, Wayland or WSLg) into the container.
+Binaries built in the container link against its glibc (Debian bookworm). If
+the host's glibc is older, start them with `scripts/dev.sh run`, not directly.
+
+The image also contains Xvfb, xdotool and ImageMagick for headless UI checks
+(for example, `Xvfb :99 &`, start the app with `DISPLAY=:99`, then
+`import -window root shot.png`).
+
+## Code layout
+
+| Path | Contents |
+| --- | --- |
+| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees |
+| `src/graph.rs` | Incremental lane layout with per-chunk checkpoints |
+| `src/store.rs` | Loaded commits, lookup by id and prefix, children |
+| `src/view.rs`, `src/cli.rs` | Views (saved `git log` argument sets) and command-line parsing |
+| `src/find.rs` | Find bar matching and the `git diff-tree` based searches |
+| `src/details.rs` | The details-pane document: header lines, diff rows, filters, links |
+| `src/settings.rs` | Preferences, colour themes and date formatting |
+| `src/app.rs` | Application state, background jobs and all actions |
+| `src/ui/` | egui rendering: commit list, toolbars, details view, file list, menus, keys, dialogs |
+
+Background work (log loading, diffs, near tags, git find, git commands) runs on
+threads and reports to the UI thread through a channel. A newer request
+replaces an older one, and stale results are dropped.
+
+## License
+
+GPL-2.0-or-later, like gitk, which this program reimplements. The bundled
+DejaVu fonts (`assets/fonts`) are under their own permissive license; see
+`assets/fonts/LICENSE-DejaVu.txt`.

@@ -1,0 +1,61 @@
+[package]
+name = "gitk-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "A Rust rewrite of gitk, the git repository browser, using egui"
+license = "GPL-2.0-or-later"
+readme = "README.md"
+keywords = ["git", "gitk", "gui", "egui", "history"]
+categories = ["development-tools", "gui"]
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = [
+    "accesskit",
+    "default_fonts",
+    "glow",
+    "persistence",
+    "wayland",
+    "x11",
+] }
+thiserror = "2.0.21"
+log = "0.4.35"
+env_logger = { version = "0.11.12", default-features = false, features = ["auto-color", "humantime"] }
+jiff = "1.1"
+regex = "1.13"
+serde = { version = "1.0.229", features = ["derive"] }
+smallvec = "1.16"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.dev.package."*"]
+# Dependencies (egui, winit, ...) are much faster optimised, even in dev builds.
+opt-level = 2
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Pedantic lints that are noise for GUI/layout code full of pixel math.
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+module_name_repetitions = "allow"
+too_many_lines = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+struct_excessive_bools = "allow"
+fn_params_excessive_bools = "allow"
+similar_names = "allow"
+many_single_char_names = "allow"
