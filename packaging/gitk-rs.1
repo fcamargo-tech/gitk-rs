@@ -1,6 +1,6 @@
 .TH GITK-RS 1 "December 2026" "gitk-rs 0.1.0" "User Commands"
 .SH NAME
-gitk-rs \- the git repository browser, rewritten in Rust
+gitk-rs, gitk \- the git repository browser, rewritten in Rust
 .SH SYNOPSIS
 .B gitk-rs
 [\fIoptions\fR] [\fIrevision range\fR] [\fB\-\-\fR] [\fIpath\fR...]
@@ -9,10 +9,16 @@ gitk-rs \- the git repository browser, rewritten in Rust
 shows the commit history of the git repository in the current directory:
 a commit list with the branch graph, the selected commit's description
 and diff, and the files it touches.
-It reimplements
-.BR gitk (1)
+It reimplements the Tcl/Tk
+.B gitk
 with the same window layout, menus, dialogs and key bindings
 (see \fBHelp \(-> Key bindings\fR).
+.PP
+The Debian package installs it as
+.B gitk
+too, so shells, \fBgit bisect visualize\fR and \fBgit gui\fR open gitk-rs.
+The Tcl/Tk gitk, if installed, remains available as
+.BR gitk\-tcl .
 .PP
 All repository access goes through the
 .BR git (1)
@@ -71,5 +77,6 @@ Show all branches, tags and remote-tracking branches.
 .B gitk-rs v1.0..v2.0 \-\- src
 Show the commits between two tags that change \fIsrc\fR.
 .SH SEE ALSO
-.BR gitk (1),
-.BR git-log (1)
+.BR git (1),
+.BR git-log (1),
+.BR git-gui (1)

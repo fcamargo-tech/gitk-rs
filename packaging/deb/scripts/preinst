@@ -1,0 +1,15 @@
+#!/bin/sh
+# Make gitk-rs a drop-in replacement for gitk: move the Tcl/Tk gitk and its
+# man page (from the gitk package, installed now or later) to gitk-tcl.
+set -e
+
+divert() {
+    dpkg-divert --package gitk-rs --add --rename --divert "$2" "$1"
+}
+
+case "$1" in
+    install|upgrade)
+        divert /usr/bin/gitk /usr/bin/gitk-tcl
+        divert /usr/share/man/man1/gitk.1.gz /usr/share/man/man1/gitk-tcl.1.gz
+        ;;
+esac

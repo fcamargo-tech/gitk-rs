@@ -1,0 +1,11 @@
+#!/bin/sh
+# gitk, provided by gitk-rs. The Tcl/Tk gitk, if installed, is gitk-tcl.
+#
+# Like the original gitk, this file is both a shell script and a Tcl script:
+# git gui starts gitk with its own interpreter ("wish /usr/bin/gitk ...").
+# Tcl continues this comment on the next line \
+exec /usr/bin/gitk-rs "$@"
+
+catch {wm withdraw .}
+exec /usr/bin/gitk-rs {*}$argv <@stdin >@stdout 2>@stderr &
+exit 0

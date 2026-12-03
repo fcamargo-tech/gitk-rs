@@ -52,11 +52,17 @@ depends = "$auto, git, libgl1, libegl1, libx11-6, libx11-xcb1, libxcursor1, libx
 recommends = "libwayland-client0, libwayland-cursor0, libwayland-egl1, adwaita-icon-theme"
 # "Start git gui" / blame, and the default external diff tool.
 suggests = "git-gui, meld"
+# A drop-in replacement: /usr/bin/gitk runs gitk-rs, and the maintainer
+# scripts divert the Tcl/Tk gitk (and its man page) to gitk-tcl.
+provides = "gitk"
+maintainer-scripts = "packaging/deb/scripts/"
 # Written by scripts/package-deb.sh, which knows the maintainer.
 changelog = "target/debian/changelog"
 assets = [
     ["target/release/gitk-rs", "usr/bin/", "755"],
+    ["packaging/deb/gitk", "usr/bin/", "755"],
     ["packaging/gitk-rs.1", "usr/share/man/man1/", "644"],
+    ["packaging/gitk.1", "usr/share/man/man1/", "644"],
     ["README.md", "usr/share/doc/gitk-rs/", "644"],
     ["packaging/deb/copyright", "usr/share/doc/gitk-rs/copyright", "644"],
 ]

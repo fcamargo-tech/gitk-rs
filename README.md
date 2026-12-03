@@ -140,6 +140,20 @@ The package installs `/usr/bin/gitk-rs`, a man page and the documentation. It
 depends on git and the X11 and OpenGL libraries that the program loads at run
 time. It recommends the Wayland libraries and a cursor theme.
 
+It is a drop-in replacement for gitk (`Provides: gitk`):
+
+- `/usr/bin/gitk` runs gitk-rs. It is a script that works both from a shell
+  and as Tcl, so `gitk ...` in a shell, `git bisect visualize`, and git gui's
+  "Visualize … History" and blame "Show History Context" all open gitk-rs.
+  git gui runs gitk through its own Tcl interpreter, which is why the script
+  has to be valid Tcl.
+- If the Tcl/Tk `gitk` package is installed, now or later, a dpkg diversion
+  moves its program and man page to `gitk-tcl`. So the original stays
+  available, and the `git` and `git-gui` packages, which expect gitk, are
+  left alone.
+- Removing gitk-rs removes the diversions and puts the Tcl/Tk gitk back at
+  `/usr/bin/gitk`.
+
 ## Code layout
 
 | Path | Contents |
