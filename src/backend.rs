@@ -1,11 +1,17 @@
-//! Choice of the windowing system (X11 or Wayland) on Linux and the BSDs.
+//! Choice of the windowing system (X11 or Wayland) and of the OpenGL
+//! renderer on Linux and the BSDs.
 //!
 //! winit prefers Wayland when both are available. Under WSLg that is a poor
 //! choice: Wayland windows draw their own title bar and shadow, and WSLg's
 //! compositor leaves the old shadow on screen when such a window is
 //! maximized. X11 windows get native Windows title bars instead, as the
 //! Tcl/Tk gitk does, so gitk-rs uses X11 there.
+//!
+//! WSLg's GPU path (Mesa's d3d12 driver) is also slow for egui: a frame takes
+//! 30 to 60 ms, against about 2 ms with Mesa's software renderer, llvmpipe.
+//! So under WSLg gitk-rs restarts itself with Mesa's software renderer.
 
+use std::ffi::OsStr;
 use std::path::Path;
 
 use winit::platform::wayland::EventLoopBuilderExtWayland as _;
@@ -13,6 +19,16 @@ use winit::platform::x11::EventLoopBuilderExtX11 as _;
 
 /// Environment variable that forces a backend: `x11` or `wayland`.
 pub const ENV_VAR: &str = "GITK_RS_BACKEND";
+
+/// Mesa's environment variable that selects its software renderer.
+const SOFTWARE_GL_VAR: &str = "LIBGL_ALWAYS_SOFTWARE";
+
+/// Mesa's environment variable that names the driver to use.
+const GALLIUM_DRIVER_VAR: &str = "GALLIUM_DRIVER";
+
+fn is_wslg() -> bool {
+    Path::new("/mnt/wslg").is_dir()
+}
 
 /// A windowing system winit can use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,7 +55,7 @@ pub fn choose(forced: Option<&str>, wslg: bool, x11_display: bool) -> Option<Bac
 #[must_use]
 pub fn event_loop_hook() -> Option<eframe::EventLoopBuilderHook> {
     let forced = std::env::var(ENV_VAR).ok();
-    let wslg = Path::new("/mnt/wslg").is_dir();
+    let wslg = is_wslg();
     let x11_display = std::env::var_os("DISPLAY").is_some_and(|d| !d.is_empty());
     let backend = choose(forced.as_deref(), wslg, x11_display)?;
     log::info!("using the {backend:?} backend");
@@ -51,6 +67,50 @@ pub fn event_loop_hook() -> Option<eframe::EventLoopBuilderHook> {
             builder.with_wayland();
         }
     }))
+}
+
+/// Whether to ask Mesa for its software renderer: under WSLg, unless Mesa's
+/// renderer variables (`always_software`, `gallium_driver`) are already set.
+#[must_use]
+pub fn wants_software_gl(
+    wslg: bool,
+    always_software: Option<&OsStr>,
+    gallium_driver: Option<&OsStr>,
+) -> bool {
+    wslg && always_software.is_none() && gallium_driver.is_none()
+}
+
+/// Under WSLg, restarts gitk-rs with `LIBGL_ALWAYS_SOFTWARE=1`, so that Mesa
+/// uses its software renderer. (Setting the variable in this process would
+/// need `unsafe`.) `LIBGL_ALWAYS_SOFTWARE=0` keeps the GPU. Returns when no
+/// restart is needed, or when it fails.
+pub fn prefer_software_gl() {
+    use std::os::unix::process::CommandExt as _;
+
+    let always_software = std::env::var_os(SOFTWARE_GL_VAR);
+    let gallium_driver = std::env::var_os(GALLIUM_DRIVER_VAR);
+    if !wants_software_gl(
+        is_wslg(),
+        always_software.as_deref(),
+        gallium_driver.as_deref(),
+    ) {
+        return;
+    }
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => {
+            log::warn!("cannot restart with {SOFTWARE_GL_VAR}=1: {e}");
+            return;
+        }
+    };
+    log::info!("restarting with Mesa's software renderer; {SOFTWARE_GL_VAR}=0 selects the GPU");
+    let mut args = std::env::args_os();
+    let mut command = std::process::Command::new(exe);
+    if let Some(arg0) = args.next() {
+        command.arg0(arg0);
+    }
+    let error = command.args(args).env(SOFTWARE_GL_VAR, "1").exec();
+    log::warn!("cannot restart with {SOFTWARE_GL_VAR}=1: {error}");
 }
 
 #[cfg(test)]
@@ -70,5 +130,15 @@ mod tests {
         assert_eq!(choose(Some(" X11 "), false, false), Some(Backend::X11));
         assert_eq!(choose(Some("auto"), true, true), Some(Backend::X11));
         assert_eq!(choose(Some("bogus"), false, true), None);
+    }
+
+    #[test]
+    fn wslg_prefers_software_gl() {
+        assert!(wants_software_gl(true, None, None));
+        assert!(!wants_software_gl(false, None, None), "not WSLg");
+        let zero = Some(OsStr::new("0"));
+        assert!(!wants_software_gl(true, zero, None), "GPU asked for");
+        let d3d12 = Some(OsStr::new("d3d12"));
+        assert!(!wants_software_gl(true, None, d3d12), "driver chosen");
     }
 }

@@ -99,6 +99,11 @@ Windows draw the window frame natively, as it does for the Tcl/Tk gitk. WSLg
 leaves a stale shadow behind when a window that draws its own frame is
 maximized. Set `GITK_RS_BACKEND=x11` or `wayland` to choose explicitly.
 
+WSLg's GPU driver (Mesa's d3d12) is slow for egui: a frame takes 30 to 60 ms,
+so moving the mouse or dragging a divider lags. Under WSLg, gitk-rs therefore
+uses Mesa's software renderer, which needs about 2 ms per frame. Set
+`LIBGL_ALWAYS_SOFTWARE=0` to use the GPU anyway.
+
 ### Development container
 
 `scripts/dev.sh` runs everything in a Docker image (see `Dockerfile`) with a

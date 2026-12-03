@@ -19,7 +19,12 @@ use std::process::ExitCode;
 use eframe::egui;
 
 fn main() -> ExitCode {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
+    // winit and arboard warn about harmless display quirks (under WSLg, on
+    // every start), so only their errors are shown unless RUST_LOG says more.
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("warn,winit=error,arboard=error"),
+    )
+    .init();
 
     let mut cli = match cli::parse(std::env::args().skip(1)) {
         Ok(cli::Action::Run(cli)) => cli,
@@ -36,6 +41,8 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    backend::prefer_software_gl();
 
     let cwd = match std::env::current_dir() {
         Ok(d) => d,
