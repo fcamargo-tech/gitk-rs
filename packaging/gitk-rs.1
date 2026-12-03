@@ -1,0 +1,75 @@
+.TH GITK-RS 1 "December 2026" "gitk-rs 0.1.0" "User Commands"
+.SH NAME
+gitk-rs \- the git repository browser, rewritten in Rust
+.SH SYNOPSIS
+.B gitk-rs
+[\fIoptions\fR] [\fIrevision range\fR] [\fB\-\-\fR] [\fIpath\fR...]
+.SH DESCRIPTION
+.B gitk-rs
+shows the commit history of the git repository in the current directory:
+a commit list with the branch graph, the selected commit's description
+and diff, and the files it touches.
+It reimplements
+.BR gitk (1)
+with the same window layout, menus, dialogs and key bindings
+(see \fBHelp \(-> Key bindings\fR).
+.PP
+All repository access goes through the
+.BR git (1)
+command, so every revision and path syntax that
+.B git log
+accepts can be used.
+.SH OPTIONS
+Options not listed below are passed to
+.BR "git log" ,
+for example
+.BR \-\-all ,
+.BR \-\-since=2.weeks ,
+.BR \-\-author=\fIname\fR ,
+.BR "\-n 100" ,
+.BR \-\-merge ,
+.B \-\-bisect
+or a range such as
+.BR v1.0..v2.0 .
+.TP
+.BI \-\-argscmd= command
+Run \fIcommand\fR each time the view is refreshed and add its output (one
+argument per line) to the
+.B git log
+arguments.
+.TP
+.BI \-\-select\-commit= ref
+Select the given commit after loading instead of HEAD.
+.TP
+.BR \-h ", " \-\-help
+Show a usage summary.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.TP
+.B \-\-
+Separate revisions from paths.
+.TP
+.I path
+Only show commits that touch the given files or directories.
+.SH ENVIRONMENT
+.TP
+.B RUST_LOG
+Diagnostic logging level, for example \fBRUST_LOG=debug\fR.
+.TP
+.BR XCURSOR_THEME ", " XCURSOR_SIZE
+Mouse cursor theme and size on Wayland.
+.SH FILES
+Preferences and saved views are stored in the platform's application data
+directory (\fI$XDG_DATA_HOME/gitk-rs\fR, usually
+\fI~/.local/share/gitk-rs\fR).
+.SH EXAMPLES
+.TP
+.B gitk-rs \-\-all
+Show all branches, tags and remote-tracking branches.
+.TP
+.B gitk-rs v1.0..v2.0 \-\- src
+Show the commits between two tags that change \fIsrc\fR.
+.SH SEE ALSO
+.BR gitk (1),
+.BR git-log (1)

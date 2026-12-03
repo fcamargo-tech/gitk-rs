@@ -108,7 +108,8 @@ scripts/dev.sh shell                       # interactive shell in the container
 
 `run` forwards the host display (X11, Wayland or WSLg) into the container.
 Binaries built in the container link against its glibc (Debian bookworm). If
-the host's glibc is older, start them with `scripts/dev.sh run`, not directly.
+the host's glibc is older, start them with `scripts/dev.sh run` or install the
+Debian package below.
 
 Wayland applications (including under WSLg) draw their own mouse cursors, so
 the image includes the Adwaita cursor theme. Without it, the resize cursors
@@ -118,6 +119,24 @@ host's `XCURSOR_THEME` and `XCURSOR_SIZE` through when they are set.
 The image also contains Xvfb, xdotool and ImageMagick for headless UI checks
 (for example, `Xvfb :99 &`, start the app with `DISPLAY=:99`, then
 `import -window root shot.png`).
+
+### Debian package
+
+```sh
+scripts/package-deb.sh
+sudo apt install ./target/debian/gitk-rs_0.1.0-1_amd64.deb
+```
+
+The script runs [cargo-deb](https://lib.rs/crates/cargo-deb) in a container
+based on Ubuntu 20.04 (`packaging/deb/Dockerfile`). Because the binary links
+against glibc 2.31, the package installs on Ubuntu 20.04 and later and on
+Debian 11 and later. The Maintainer field comes from `DEB_MAINTAINER="Name
+<email>"`, or else from `git config user.name` and `user.email`. The package
+metadata is under `[package.metadata.deb]` in `Cargo.toml`.
+
+The package installs `/usr/bin/gitk-rs`, a man page and the documentation. It
+depends on git and the X11 and OpenGL libraries that the program loads at run
+time. It recommends the Wayland libraries and a cursor theme.
 
 ## Code layout
 
@@ -132,6 +151,7 @@ The image also contains Xvfb, xdotool and ImageMagick for headless UI checks
 | `src/settings.rs` | Preferences, colour themes and date formatting |
 | `src/app.rs` | Application state, background jobs and all actions |
 | `src/ui/` | egui rendering: commit list, toolbars, details view, file list, menus, keys, dialogs |
+| `packaging/` | Debian packaging: build image, copyright file, man page |
 
 Background work (log loading, diffs, near tags, git find, git commands) runs on
 threads and reports to the UI thread through a channel. A newer request
@@ -139,6 +159,6 @@ replaces an older one, and stale results are dropped.
 
 ## License
 
-GPL-2.0-or-later, like gitk, which this program reimplements. The bundled
+GPL-2.0-or-later (see `LICENSE`), like gitk, which this program reimplements. The bundled
 DejaVu fonts (`assets/fonts`) are under their own permissive license; see
 `assets/fonts/LICENSE-DejaVu.txt`.

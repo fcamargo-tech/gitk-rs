@@ -3,7 +3,7 @@ name = "gitk-rs"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
-description = "A Rust rewrite of gitk, the git repository browser, using egui"
+description = "Git repository browser: a Rust rewrite of gitk using egui"
 license = "GPL-2.0-or-later"
 readme = "README.md"
 keywords = ["git", "gitk", "gui", "egui", "history"]
@@ -28,6 +28,32 @@ smallvec = "1.16"
 
 [dev-dependencies]
 tempfile = "3"
+
+# Debian package (built by scripts/package-deb.sh with cargo-deb).
+[package.metadata.deb]
+copyright = "2026 The gitk-rs authors"
+section = "vcs"
+priority = "optional"
+extended-description = """\
+gitk-rs shows the history of a git repository: a commit list with the branch \
+graph, the selected commit's description and diff, and the files it touches. \
+It reimplements gitk with the same layout, menus, dialogs and key bindings, \
+using egui instead of Tcl/Tk."""
+# $auto adds libc6 and libgcc-s1. The X11 and OpenGL libraries are loaded at
+# run time (dlopen), so dpkg-shlibdeps cannot see them: list them here.
+depends = "$auto, git, libgl1, libegl1, libx11-6, libx11-xcb1, libxcursor1, libxrandr2, libxi6, libxkbcommon0, libxkbcommon-x11-0"
+# Wayland support, and a cursor theme for Wayland's client-drawn cursors.
+recommends = "libwayland-client0, libwayland-cursor0, libwayland-egl1, adwaita-icon-theme"
+# "Start git gui" / blame, and the default external diff tool.
+suggests = "git-gui, meld"
+# Written by scripts/package-deb.sh, which knows the maintainer.
+changelog = "target/debian/changelog"
+assets = [
+    ["target/release/gitk-rs", "usr/bin/", "755"],
+    ["packaging/gitk-rs.1", "usr/share/man/man1/", "644"],
+    ["README.md", "usr/share/doc/gitk-rs/", "644"],
+    ["packaging/deb/copyright", "usr/share/doc/gitk-rs/copyright", "644"],
+]
 
 [profile.release]
 lto = "thin"
