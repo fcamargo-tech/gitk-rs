@@ -15,9 +15,8 @@ IMAGE="${GITK_RS_IMAGE:-gitk-rs-dev}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="${GITK_RS_REPO:-$PWD}"
 
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    docker build -t "$IMAGE" "$ROOT"
-fi
+# Keep the image in step with the Dockerfile (a no-op when nothing changed).
+docker build -q -t "$IMAGE" "$ROOT" >/dev/null
 
 args=(
     --rm
@@ -32,6 +31,11 @@ args=(
 
 # Forward the host display (X11 and, when present, Wayland / WSLg).
 display_args() {
+    # Use the host's cursor theme and size when it sets them.
+    local var
+    for var in XCURSOR_THEME XCURSOR_SIZE; do
+        [[ -n "${!var:-}" ]] && args+=(-e "$var=${!var}")
+    done
     if [[ -n "${DISPLAY:-}" && -d /tmp/.X11-unix ]]; then
         args+=(-e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix)
     fi

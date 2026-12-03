@@ -110,6 +110,11 @@ scripts/dev.sh shell                       # interactive shell in the container
 Binaries built in the container link against its glibc (Debian bookworm). If
 the host's glibc is older, start them with `scripts/dev.sh run`, not directly.
 
+Wayland applications (including under WSLg) draw their own mouse cursors, so
+the image includes the Adwaita cursor theme. Without it, the resize cursors
+over the pane dividers would fall back to a plain arrow. `run` passes the
+host's `XCURSOR_THEME` and `XCURSOR_SIZE` through when they are set.
+
 The image also contains Xvfb, xdotool and ImageMagick for headless UI checks
 (for example, `Xvfb :99 &`, start the app with `DISPLAY=:99`, then
 `import -window root shot.png`).
