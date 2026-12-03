@@ -2,6 +2,8 @@
 //! egui user interface.
 
 mod app;
+#[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+mod backend;
 mod cli;
 mod details;
 mod find;
@@ -58,6 +60,8 @@ fn main() -> ExitCode {
             .with_inner_size([1200.0, 850.0])
             .with_min_inner_size([500.0, 400.0]),
         persist_window: true,
+        #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+        event_loop_builder: backend::event_loop_hook(),
         ..Default::default()
     };
     let result = eframe::run_native(

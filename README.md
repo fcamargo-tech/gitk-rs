@@ -90,9 +90,14 @@ cargo build --release
 
 On Linux the build needs nothing beyond a C toolchain. At run time it uses
 libX11/libxkbcommon (X11) or libwayland (Wayland), plus an OpenGL driver
-(Mesa). Some Wayland compositors (WSLg, Weston) leave the window's title bar
-to the application. There, gitk-rs draws an Adwaita-style one (winit's
-`wayland-csd-adwaita` feature).
+(Mesa). Some Wayland compositors (Weston, and GNOME's Mutter) leave the
+window's title bar to the application. There, gitk-rs draws an Adwaita-style
+one (winit's `wayland-csd-adwaita` feature).
+
+Under WSLg, gitk-rs uses X11 even when Wayland is available. This makes
+Windows draw the window frame natively, as it does for the Tcl/Tk gitk. WSLg
+leaves a stale shadow behind when a window that draws its own frame is
+maximized. Set `GITK_RS_BACKEND=x11` or `wayland` to choose explicitly.
 
 ### Development container
 
@@ -113,9 +118,10 @@ Binaries built in the container link against its glibc (Debian bookworm). If
 the host's glibc is older, start them with `scripts/dev.sh run` or install the
 Debian package below.
 
-Wayland applications (including under WSLg) draw their own mouse cursors, so
-the image includes the Adwaita cursor theme. Without it, the resize cursors
-over the pane dividers would fall back to a plain arrow. `run` passes the
+Applications load their mouse cursors from a cursor theme themselves
+(Wayland clients, and X11 clients through Xcursor), so the image includes the
+Adwaita cursor theme. Without it, the resize cursors over the pane dividers
+fall back to a plain arrow, or to old-style X11 cursors. `run` passes the
 host's `XCURSOR_THEME` and `XCURSOR_SIZE` through when they are set.
 
 The image also contains Xvfb, xdotool and ImageMagick for headless UI checks

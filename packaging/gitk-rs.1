@@ -63,6 +63,11 @@ Only show commits that touch the given files or directories.
 .B RUST_LOG
 Diagnostic logging level, for example \fBRUST_LOG=debug\fR.
 .TP
+.B GITK_RS_BACKEND
+Windowing system to use: \fBx11\fR or \fBwayland\fR.
+By default gitk-rs uses Wayland when it is available, except under WSLg,
+where it uses X11 so that Windows draws the window frame.
+.TP
 .BR XCURSOR_THEME ", " XCURSOR_SIZE
 Mouse cursor theme and size on Wayland.
 .SH FILES
