@@ -88,6 +88,17 @@ cargo build --release
 ./target/release/gitk-rs --all
 ```
 
+The `Makefile` wraps the usual tasks. It runs cargo in the development
+container described below; `make CARGO=cargo …` uses the host's toolchain.
+
+```sh
+make                  # release build
+make check            # rustfmt, clippy and tests
+make run ARGS=--all   # build and open the GUI on the host display
+make deb              # Debian package in target/debian/
+make install          # build the Debian package and install it with apt
+```
+
 On Linux the build needs nothing beyond a C toolchain. At run time it uses
 libX11/libxkbcommon (X11) or libwayland (Wayland), plus an OpenGL driver
 (Mesa). Some Wayland compositors (Weston, and GNOME's Mutter) leave the
@@ -140,7 +151,7 @@ scripts/package-deb.sh
 sudo apt install ./target/debian/gitk-rs_0.2.0-1_amd64.deb
 ```
 
-The script runs [cargo-deb](https://lib.rs/crates/cargo-deb) in a container
+`make install` does both. The script runs [cargo-deb](https://lib.rs/crates/cargo-deb) in a container
 based on Ubuntu 20.04 (`packaging/deb/Dockerfile`). Because the binary links
 against glibc 2.31, the package installs on Ubuntu 20.04 and later and on
 Debian 11 and later. The Maintainer field comes from `DEB_MAINTAINER="Name
