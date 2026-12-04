@@ -23,6 +23,8 @@ pub struct LogRequest {
     pub date_order: bool,
     /// Add the local-changes pseudo commits above `HEAD`.
     pub show_local_changes: bool,
+    /// Untracked files count as unstaged changes.
+    pub show_untracked: bool,
 }
 
 /// Progress reported by the loader.
@@ -59,7 +61,15 @@ struct LocalChanges {
     unstaged: bool,
 }
 
-fn detect_local_changes(repo: &Repo, paths: &[String]) -> LocalChanges {
+/// Whether there are staged and unstaged changes (in `paths`): whether the
+/// local-changes rows are shown.
+#[must_use]
+pub fn has_local_changes(repo: &Repo, paths: &[String], untracked: bool) -> (bool, bool) {
+    let lc = detect_local_changes(repo, paths, untracked);
+    (lc.staged, lc.unstaged)
+}
+
+fn detect_local_changes(repo: &Repo, paths: &[String], untracked: bool) -> LocalChanges {
     let quiet_diff = |cached: bool| {
         let mut args = vec![
             "diff",
@@ -77,8 +87,24 @@ fn detect_local_changes(repo: &Repo, paths: &[String]) -> LocalChanges {
     };
     LocalChanges {
         staged: quiet_diff(true),
-        unstaged: quiet_diff(false),
+        unstaged: quiet_diff(false) || (untracked && has_untracked(repo, paths)),
     }
+}
+
+/// Whether there are untracked files (not ignored) in `paths`, or anywhere
+/// in the work tree.
+fn has_untracked(repo: &Repo, paths: &[String]) -> bool {
+    let mut args = vec![
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "--directory",
+        "--no-empty-directory",
+        "-z",
+        "--",
+    ];
+    super::push_pathspecs(&mut args, paths);
+    repo.run(args).is_ok_and(|out| !out.is_empty())
 }
 
 fn run_args_cmd(repo: &Repo, cmd: &str) -> Result<Vec<String>> {
@@ -140,9 +166,10 @@ fn run(
         .map(|head| {
             let repo = Arc::clone(repo);
             let paths = req.paths.clone();
+            let untracked = req.show_untracked;
             (
                 head,
-                thread::spawn(move || detect_local_changes(&repo, &paths)),
+                thread::spawn(move || detect_local_changes(&repo, &paths, untracked)),
             )
         });
 

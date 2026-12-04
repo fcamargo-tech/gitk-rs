@@ -51,6 +51,19 @@ Set `RUST_LOG=debug` for diagnostic logging.
 - **File list**: Patch mode (files in the diff, click to scroll) and Tree mode
   (the commit's tree; click a file to view it). The context menu offers
   highlight this too/only, external diff, blame parent commit and copy path.
+- **Staging view** (a built-in git gui): selecting a local-changes row, or
+  File → Stage and commit, turns the lower panes into the unstaged and staged
+  files and a commit message editor. Click a file to see its diff;
+  double-click it (or press `Ctrl-T` / `Ctrl-U`) to stage or unstage it; its
+  context menu also discards its changes. Each hunk of the diff has Stage (or
+  Unstage) and Discard buttons, and the diff's context menu does the same for
+  the selected lines. Below the diff: Amend last commit, Sign off, and Commit
+  (`Ctrl-Enter`). With the preference "Stage and commit from the local
+  changes rows" off, those rows show the changes as gitk does, and the
+  staging view opens from the File menu only.
+- **Untracked files** count as local changes (unlike in gitk): the
+  local-changes row appears for them, and its diff shows them as new files.
+  A preference turns this off.
 - **Find bar**: containing / touching paths / adding-removing string /
   changing lines matching, with exact, ignore-case and regexp modes on all
   fields or just one.
@@ -62,7 +75,8 @@ Set `RUST_LOG=debug` for diagnostic logging.
 - **Views**: the gitk view editor (refs, author/committer/message filters,
   pickaxe, dates, limit/skip, sort order, first parent, simple history, extra
   arguments, paths, argscmd). Views marked "Remember this view" are saved.
-- **Preferences**: graph width limits, local changes, remote refs, auto-copy,
+- **Preferences**: graph width limits, local changes (with or without
+  untracked files, staging view or gitk's diff), remote refs, auto-copy,
   tab stop, near tags, diff limiting, external diff tool, web browser, date
   format, the theme, the interface, diff, highlight, label and graph-line
   colours, and font sizes. The light theme is gitk's; the dark one follows
@@ -72,9 +86,9 @@ Set `RUST_LOG=debug` for diagnostic logging.
   pane layout it had when it was closed, as far as they fit there. On another
   monitor it keeps its place relative to the monitor, and its size adjusted to
   that monitor's scale; if the monitor it was closed on is gone, it opens
-  centred. The panes keep their share of the
-  window when it is resized. Positions can be chosen on X11 (and WSLg) only:
-  on Wayland the compositor places windows.
+  centred. The panes keep their share of the window when it is resized.
+  Positions can be chosen on X11 (and WSLg) only: on Wayland the compositor
+  places windows.
 - **Key bindings**: all of gitk's (Help → Key bindings), for example
   `p/n`, `j/k`, `z/x`, `b/f`, `Space`, `/`, `Ctrl-F`, `Ctrl-S`, `F5`, `F4`.
 
@@ -114,10 +128,20 @@ libX11/libxkbcommon (X11) or libwayland (Wayland), plus an OpenGL driver
 window's title bar to the application. There, gitk-rs draws an Adwaita-style
 one (winit's `wayland-csd-adwaita` feature).
 
-Under WSLg, gitk-rs uses X11 even when Wayland is available. This makes
-Windows draw the window frame natively, as it does for the Tcl/Tk gitk. WSLg
-leaves a stale shadow behind when a window that draws its own frame is
-maximized. Set `GITK_RS_BACKEND=x11` or `wayland` to choose explicitly.
+Under WSLg, gitk-rs uses X11 even when Wayland is available: WSLg leaves a
+stale shadow behind when a Wayland window that draws its own frame is
+maximized, and only X11 windows can be placed on a chosen monitor. Set
+`GITK_RS_BACKEND=x11` or `wayland` to choose explicitly.
+
+WSLg's window manager draws the frames of X11 windows in light colours only,
+whatever the window's theme. So under WSLg, gitk-rs draws its own title bar,
+as VS Code does: the menu bar shows the window's title and buttons, moves the
+window when dragged and maximizes it when double-clicked, and the window's
+edges resize it. The preference "Draw the title bar" turns this off (from the
+next start); `GITK_RS_TITLE_BAR=own` or `system` forces the choice, on any
+platform. Elsewhere, the window frame follows the theme where the
+platform allows it (Windows, Wayland, X11 window managers that honour
+`_GTK_THEME_VARIANT`).
 
 Under WSLg, X11 does not know where Windows' windows are. With several
 monitors, gitk-rs therefore asks Windows (through `powershell.exe`) which
@@ -194,7 +218,7 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 
 | Path | Contents |
 | --- | --- |
-| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees |
+| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees, staging and committing |
 | `src/graph.rs` | Incremental lane layout with per-chunk checkpoints |
 | `src/store.rs` | Loaded commits, lookup by id and prefix, children |
 | `src/view.rs`, `src/cli.rs` | Views (saved `git log` argument sets) and command-line parsing |
@@ -203,7 +227,8 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 | `src/settings.rs` | Preferences, colour themes and date formatting |
 | `src/placement/` | Window placement: monitors and the focused window (X11, WSLg), saved geometry and pane layout |
 | `src/app.rs` | Application state, background jobs and all actions |
-| `src/ui/` | egui rendering: commit list, toolbars, details view, file list, menus, keys, dialogs |
+| `src/app/staging.rs` | The staging view's state and actions |
+| `src/ui/` | egui rendering: commit list, toolbars, details view, file list, staging view, menus, the WSLg title bar, keys, dialogs |
 | `packaging/` | Debian packaging: build image, copyright file, man page |
 
 Background work (log loading, diffs, near tags, git find, git commands) runs on

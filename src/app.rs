@@ -5,6 +5,10 @@
 //! number so that stale results (for a commit no longer selected, say) are
 //! dropped.
 
+mod staging;
+
+pub use staging::{PatchRow, StageState};
+
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -21,6 +25,7 @@ use crate::git::commit::Commit;
 use crate::git::diff::{self, Diff, DiffOptions, DiffTarget};
 use crate::git::loader::{self, LoadHandle, LogEvent};
 use crate::git::refs::{NearTags, Refs};
+use crate::git::stage::{Side, Status};
 use crate::git::tree::{self, TreeEntry};
 use crate::git::{self, Oid, Repo};
 use crate::graph::GraphLayout;
@@ -71,6 +76,22 @@ pub enum Msg {
     },
     LineOrigin {
         result: git::Result<Option<(Oid, String, u32)>>,
+    },
+    /// The staging view's changes, and whether there are staged and
+    /// unstaged changes in the view's paths.
+    StageStatus {
+        req: u64,
+        result: git::Result<(Status, (bool, bool))>,
+    },
+    StageDiff {
+        req: u64,
+        result: git::Result<String>,
+    },
+    /// A staging command (or with `commit`, a commit) finished.
+    StageOp {
+        what: String,
+        commit: bool,
+        result: git::Result<String>,
     },
 }
 
@@ -147,6 +168,8 @@ pub enum Content {
         path: String,
     },
     Text,
+    /// The staging view, with a changed file's diff.
+    Stage(Option<(Side, String)>),
 }
 
 /// A request that may be queued behind a running one ("latest wins").
@@ -258,6 +281,10 @@ pub struct GitkApp {
     pub focus_search: bool,
 
     pub dialogs: Dialogs,
+    /// The staging view (git gui mode).
+    pub stage: StageState,
+    /// A reload is selecting a commit again (not the user).
+    auto_selecting: bool,
     /// The window's geometry and pane layout, saved between sessions.
     pub window: Tracker,
     temp_dir: Option<PathBuf>,
@@ -356,6 +383,8 @@ impl GitkApp {
             focus_sha: false,
             focus_search: false,
             dialogs: Dialogs::default(),
+            stage: StageState::default(),
+            auto_selecting: false,
             window,
             temp_dir: None,
             patch_num: 0,
@@ -397,7 +426,7 @@ impl GitkApp {
 
         let req = self.views[self.cur_view]
             .opts
-            .log_request(self.prefs.show_local_changes);
+            .log_request(self.prefs.show_local_changes, self.prefs.show_untracked);
         self.view_paths.clone_from(&req.paths);
         let generation = self.load_generation;
         let jobs = self.jobs.clone();
@@ -413,6 +442,9 @@ impl GitkApp {
     pub fn update_commits(&mut self) {
         self.reread_refs();
         self.start_load();
+        if self.stage.active {
+            self.stage_rescan();
+        }
     }
 
     /// File → Reread references.
@@ -435,7 +467,9 @@ impl GitkApp {
                     && let Some(row) = self.store.row_of(&id)
                 {
                     self.pending_select = None;
+                    self.auto_selecting = true;
                     self.select_row(row, self.history.is_empty());
+                    self.auto_selecting = false;
                 }
             }
             LogEvent::Done(result) => {
@@ -462,7 +496,9 @@ impl GitkApp {
                 }
                 if self.selected.is_none() && !self.store.is_empty() {
                     self.pending_select = None;
+                    self.auto_selecting = true;
                     self.select_row(0, self.history.is_empty());
+                    self.auto_selecting = false;
                 }
                 if self.find.kind.uses_git() && self.find.is_active() {
                     self.find.reset_results();
@@ -579,6 +615,13 @@ impl GitkApp {
                     Ok(None) => self.error("Couldn't determine the origin of that line".into()),
                     Err(e) => self.error(format!("Error running git blame: {e}")),
                 },
+                Msg::StageStatus { req, result } => self.on_stage_status(req, result),
+                Msg::StageDiff { req, result } => self.on_stage_diff(req, result),
+                Msg::StageOp {
+                    what,
+                    commit,
+                    result,
+                } => self.on_stage_op(&what, commit, result),
             }
         }
         if let Some(t) = self.find_dirty
@@ -741,6 +784,7 @@ impl GitkApp {
                 Vec::new()
             },
             tab_width: self.prefs.tab_stop,
+            untracked: self.prefs.show_untracked,
         }
     }
 
@@ -834,8 +878,27 @@ impl GitkApp {
         self.details.req
     }
 
-    /// Shows a commit in the details pane (header + diff, or tree).
+    /// Shows a selected commit: in the details pane, or for the
+    /// local-changes rows, in the staging view.
     pub fn show_commit(&mut self, id: Oid) {
+        if id.is_local_changes()
+            && self.prefs.stage_local_changes
+            && self.repo.work_tree().is_some()
+        {
+            self.enter_staging(Some(id));
+            return;
+        }
+        if self.stage.active {
+            if self.stage.forced && self.auto_selecting {
+                return;
+            }
+            self.leave_staging();
+        }
+        self.show_commit_details(id);
+    }
+
+    /// Shows a commit in the details pane (header + diff, or tree).
+    pub fn show_commit_details(&mut self, id: Oid) {
         self.new_details(Content::Commit(id));
         match self.files.mode {
             FileListMode::Patch => self.request_diff(DiffTarget::Commit(id)),
@@ -943,6 +1006,7 @@ impl GitkApp {
                 self.details.loading = true;
                 self.request_diff(DiffTarget::Between { from, to });
             }
+            Content::Stage(Some((side, path))) => self.show_stage_file(side, path, true),
             _ => {}
         }
     }

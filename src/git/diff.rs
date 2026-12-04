@@ -1,6 +1,8 @@
 //! Running `git diff-*` and parsing patches into display lines.
 
+use std::fmt::Write as _;
 use std::ops::Range;
+use std::path::Path;
 
 use super::{Oid, Repo, Result, unquote_path};
 
@@ -92,6 +94,9 @@ pub struct DiffOptions {
     /// Limit the diff to these paths (empty = everything).
     pub paths: Vec<String>,
     pub tab_width: usize,
+    /// Show untracked files as new files in the diff of the unstaged
+    /// changes.
+    pub untracked: bool,
 }
 
 impl Default for DiffOptions {
@@ -102,6 +107,7 @@ impl Default for DiffOptions {
             word_diff: false,
             paths: Vec::new(),
             tab_width: 8,
+            untracked: false,
         }
     }
 }
@@ -223,12 +229,167 @@ fn push_paths(args: &mut Vec<String>, paths: &[String]) {
 
 /// Runs the diff and parses it.
 pub fn load(repo: &Repo, target: DiffTarget, opts: &DiffOptions) -> Result<Diff> {
-    let out = repo.run(diff_args(target, opts))?;
-    Ok(parse(
-        &String::from_utf8_lossy(&out),
-        opts.tab_width,
-        opts.word_diff,
-    ))
+    let mut text = String::from_utf8_lossy(&repo.run(diff_args(target, opts))?).into_owned();
+    if opts.untracked && target == DiffTarget::Commit(Oid::WORKTREE) {
+        untracked_patches(repo, opts, &mut text);
+    }
+    Ok(parse(&text, opts.tab_width, opts.word_diff))
+}
+
+/// The most untracked files shown in a diff.
+const MAX_UNTRACKED: usize = 200;
+
+/// The largest untracked file whose content is shown.
+const MAX_UNTRACKED_SIZE: u64 = 1 << 20;
+
+/// Appends patches adding the untracked files (in `opts.paths`, or the
+/// whole work tree), as `git diff` shows new files. git itself leaves them
+/// out of the unstaged changes.
+fn untracked_patches(repo: &Repo, opts: &DiffOptions, out: &mut String) {
+    let Some(top) = repo.work_tree() else {
+        return;
+    };
+    let mut args = vec![
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "--full-name",
+        "-z",
+        "--",
+    ];
+    super::push_pathspecs(&mut args, &opts.paths);
+    let Ok(list) = repo.run(args) else {
+        return;
+    };
+    let names = list
+        .split(|&b| b == 0)
+        // A directory: a nested repository.
+        .filter(|name| !name.is_empty() && !name.ends_with(b"/"));
+    for name in names.take(MAX_UNTRACKED) {
+        let name = String::from_utf8_lossy(name);
+        let Some(file) = NewFile::read(&top.join(&*name)) else {
+            continue;
+        };
+        file.patch(&name, opts.word_diff, out);
+    }
+}
+
+/// An untracked file, as a patch shows it.
+struct NewFile {
+    mode: &'static str,
+    /// `None` when too large to show.
+    content: Option<Vec<u8>>,
+}
+
+impl NewFile {
+    fn read(path: &Path) -> Option<Self> {
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        if meta.file_type().is_symlink() {
+            let target = std::fs::read_link(path).ok()?;
+            return Some(Self {
+                mode: "120000",
+                content: Some(target.into_os_string().into_encoded_bytes()),
+            });
+        }
+        if !meta.is_file() {
+            return None;
+        }
+        let content = if meta.len() <= MAX_UNTRACKED_SIZE {
+            Some(std::fs::read(path).ok()?)
+        } else {
+            None
+        };
+        Some(Self {
+            mode: if is_executable(&meta) {
+                "100755"
+            } else {
+                "100644"
+            },
+            content,
+        })
+    }
+
+    /// Appends the patch adding the file `name` (relative to the top of the
+    /// work tree).
+    fn patch(&self, name: &str, word_diff: bool, out: &mut String) {
+        let (a, b) = (
+            quote_path(&format!("a/{name}")),
+            quote_path(&format!("b/{name}")),
+        );
+        let _ = writeln!(out, "diff --git {a} {b}");
+        let _ = writeln!(out, "new file mode {}", self.mode);
+        let Some(content) = &self.content else {
+            let _ = writeln!(out, "(untracked file larger than 1 MiB: not shown)");
+            return;
+        };
+        if content.is_empty() {
+            return;
+        }
+        // git's test for binary content.
+        if content.iter().take(8000).any(|&c| c == 0) {
+            let _ = writeln!(out, "Binary files /dev/null and {b} differ");
+            return;
+        }
+        let text = String::from_utf8_lossy(content);
+        let complete = text.ends_with('\n');
+        let lines: Vec<&str> = text
+            .strip_suffix('\n')
+            .unwrap_or(&text)
+            .split('\n')
+            .collect();
+        let _ = writeln!(out, "--- /dev/null");
+        let _ = writeln!(out, "+++ {b}");
+        match lines.len() {
+            1 => out.push_str("@@ -0,0 +1 @@\n"),
+            n => {
+                let _ = writeln!(out, "@@ -0,0 +1,{n} @@");
+            }
+        }
+        for line in lines {
+            let _ = writeln!(out, "+{line}");
+            if word_diff {
+                out.push_str("~\n");
+            }
+        }
+        if !complete {
+            out.push_str("\\ No newline at end of file\n");
+        }
+    }
+}
+
+#[cfg(unix)]
+fn is_executable(meta: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt as _;
+    meta.permissions().mode() & 0o111 != 0
+}
+
+#[cfg(not(unix))]
+fn is_executable(_meta: &std::fs::Metadata) -> bool {
+    false
+}
+
+/// Quotes a path as git does in patches (`"a/tab\there"`), when needed.
+fn quote_path(path: &str) -> String {
+    let needs = |b: u8| b < 0x20 || b == b'"' || b == b'\\' || b >= 0x7f;
+    if !path.bytes().any(needs) {
+        return path.to_owned();
+    }
+    let mut s = String::from("\"");
+    for b in path.bytes() {
+        match b {
+            b'\t' => s.push_str("\\t"),
+            b'\n' => s.push_str("\\n"),
+            b'\r' => s.push_str("\\r"),
+            b'"' => s.push_str("\\\""),
+            b'\\' => s.push_str("\\\\"),
+            b if needs(b) => {
+                let _ = write!(s, "\\{b:03o}");
+            }
+            b => s.push(char::from(b)),
+        }
+    }
+    s.push('"');
+    s
 }
 
 /// Appends `s` to `out`, expanding tabs relative to the start of `out`.
@@ -723,5 +884,117 @@ index 1,2..3
         assert!(s.starts_with("---"));
         assert!(s.contains(" abc "));
         assert!(s.len() >= 70);
+    }
+
+    fn git(dir: &Path, args: &[&str]) -> Vec<u8> {
+        let out = std::process::Command::new("git")
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        out.stdout
+    }
+
+    /// A repository with one commit, a change to a tracked file, and
+    /// untracked files.
+    fn repo_with_untracked_files() -> (tempfile::TempDir, Repo) {
+        let dir = tempfile::tempdir().unwrap();
+        let top = dir.path();
+        git(top, &["init", "-q"]);
+        git(top, &["config", "user.name", "T"]);
+        git(top, &["config", "user.email", "t@example.com"]);
+        std::fs::write(top.join(".gitignore"), "*.log\n").unwrap();
+        std::fs::write(top.join("tracked.txt"), "one\n").unwrap();
+        git(top, &["add", "."]);
+        git(top, &["commit", "-q", "-m", "one"]);
+        std::fs::write(top.join("tracked.txt"), "two\n").unwrap();
+        std::fs::write(top.join("new.txt"), "first\n\tsecond").unwrap();
+        std::fs::write(top.join("build.log"), "ignored\n").unwrap();
+        std::fs::create_dir(top.join("sub")).unwrap();
+        std::fs::write(top.join("sub/data.bin"), b"\0\x01").unwrap();
+        let repo = Repo::discover(top).unwrap();
+        (dir, repo)
+    }
+
+    #[test]
+    fn untracked_file_patch_matches_git() {
+        let (dir, _repo) = repo_with_untracked_files();
+        let mut ours = String::new();
+        NewFile::read(&dir.path().join("new.txt"))
+            .unwrap()
+            .patch("new.txt", false, &mut ours);
+        let args = [
+            "diff",
+            "--no-index",
+            "--no-color",
+            "--",
+            "/dev/null",
+            "new.txt",
+        ];
+        let theirs = String::from_utf8(git(dir.path(), &args)).unwrap();
+        // Without the blob ids, which gitk-rs does not compute.
+        let theirs: String = theirs
+            .split_inclusive('\n')
+            .filter(|l| !l.starts_with("index "))
+            .collect();
+        assert_eq!(ours, theirs);
+    }
+
+    #[test]
+    fn shows_untracked_files_as_new_files() {
+        let (_dir, repo) = repo_with_untracked_files();
+        let paths = |diff: &Diff| {
+            diff.files
+                .iter()
+                .map(|f| f.path.clone())
+                .collect::<Vec<_>>()
+        };
+        let target = DiffTarget::Commit(Oid::WORKTREE);
+        let mut opts = DiffOptions::default();
+        assert_eq!(paths(&load(&repo, target, &opts).unwrap()), ["tracked.txt"]);
+        opts.untracked = true;
+        let diff = load(&repo, target, &opts).unwrap();
+        assert_eq!(paths(&diff), ["tracked.txt", "new.txt", "sub/data.bin"]);
+        let added: Vec<_> = diff
+            .lines
+            .iter()
+            .filter(|l| l.kind == LineKind::Added)
+            .map(|l| l.text.as_str())
+            .collect();
+        assert_eq!(added, ["+two", "+first", "+       second"]);
+        // Limited to some paths.
+        opts.paths = vec!["sub".into()];
+        assert_eq!(
+            paths(&load(&repo, target, &opts).unwrap()),
+            ["sub/data.bin"]
+        );
+    }
+
+    #[test]
+    fn untracked_files_are_local_changes() {
+        let (dir, repo) = repo_with_untracked_files();
+        git(dir.path(), &["checkout", "-q", "tracked.txt"]);
+        let paths = Vec::new();
+        assert_eq!(
+            super::super::loader::has_local_changes(&repo, &paths, false),
+            (false, false)
+        );
+        assert_eq!(
+            super::super::loader::has_local_changes(&repo, &paths, true),
+            (false, true)
+        );
+        let ignored = vec!["build.log".to_owned()];
+        assert_eq!(
+            super::super::loader::has_local_changes(&repo, &ignored, true),
+            (false, false)
+        );
+    }
+
+    #[test]
+    fn quotes_paths_like_git() {
+        assert_eq!(quote_path("a/plain name"), "a/plain name");
+        assert_eq!(quote_path("a/tab\there"), r#""a/tab\there""#);
+        assert_eq!(quote_path("a/café"), r#""a/caf\303\251""#);
+        assert_eq!(unquote_path(&quote_path("a/q\"x\\y")), "a/q\"x\\y");
     }
 }

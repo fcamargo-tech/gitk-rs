@@ -14,6 +14,15 @@ It reimplements the Tcl/Tk
 with the same window layout, menus, dialogs and key bindings
 (see \fBHelp \(-> Key bindings\fR).
 .PP
+Selecting the local changes rows (or \fBFile \(-> Stage and commit\fR)
+shows the staging view, as in \fBgit gui\fR: the unstaged and staged files,
+the diff with buttons to stage, unstage or discard hunks and selected lines,
+and a commit message editor.
+A preference makes the local changes rows show the changes as gitk does
+instead.
+Untracked files count as local changes, and show as new files in the diff
+of the unstaged changes, unless turned off in the preferences.
+.PP
 The Debian package installs it as
 .B gitk
 too, so shells, \fBgit bisect visualize\fR and \fBgit gui\fR open gitk-rs.
@@ -66,7 +75,14 @@ Diagnostic logging level, for example \fBRUST_LOG=debug\fR.
 .B GITK_RS_BACKEND
 Windowing system to use: \fBx11\fR or \fBwayland\fR.
 By default gitk-rs uses Wayland when it is available, except under WSLg,
-where it uses X11 so that Windows draws the window frame.
+where it uses X11.
+There, gitk-rs draws its own title bar, in the theme's colours (WSLg draws
+window frames in light colours only), unless turned off in the preferences.
+.TP
+.B GITK_RS_TITLE_BAR
+\fBown\fR: gitk-rs draws the window's title bar; \fBsystem\fR: the
+window manager does.
+By default gitk-rs draws it under WSLg only.
 .TP
 .B LIBGL_ALWAYS_SOFTWARE
 Mesa's switch for its software renderer.

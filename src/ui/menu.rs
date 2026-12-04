@@ -51,6 +51,14 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
                     app.dialogs.refs = Some(RefsDialog::default());
                 }
                 ui.separator();
+                let label = if app.stage.active {
+                    "Close the staging view"
+                } else {
+                    "Stage and commit"
+                };
+                if item(ui, label, "") {
+                    app.toggle_staging();
+                }
                 if item(ui, "Start git gui", "")
                     && let Err(e) = app.repo.spawn_detached("git", ["gui"])
                 {
@@ -113,5 +121,9 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
                     app.dialogs.keys = true;
                 }
             });
+            if app.window.undecorated {
+                let title = format!("gitk: {}", app.repo.display_name());
+                super::title_bar::rest_of_menu_bar(ui, &title);
+            }
         });
 }

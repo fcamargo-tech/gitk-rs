@@ -9,6 +9,7 @@ pub mod diff;
 pub mod loader;
 pub mod oid;
 pub mod refs;
+pub mod stage;
 pub mod tree;
 
 use std::ffi::OsStr;
@@ -191,6 +192,17 @@ impl Repo {
         let spec = format!("{rev}^{{commit}}");
         let out = self.run_text(["rev-parse", "--verify", "--quiet", spec.as_str()])?;
         Oid::from_hex(&out).ok_or_else(|| GitError::Parse(format!("not a commit: {rev}")))
+    }
+}
+
+/// Adds `paths` to a command line after `--`, or the whole work tree when
+/// there are none (commands like `ls-files` default to the current
+/// directory).
+pub(crate) fn push_pathspecs<'a>(args: &mut Vec<&'a str>, paths: &'a [String]) {
+    if paths.is_empty() {
+        args.push(":/");
+    } else {
+        args.extend(paths.iter().map(String::as_str));
     }
 }
 

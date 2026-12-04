@@ -198,6 +198,11 @@ pub struct Prefs {
     pub max_graph_width: u32,
     pub max_graph_pct: u32,
     pub show_local_changes: bool,
+    /// Untracked files count as local changes (and show in their diff).
+    pub show_untracked: bool,
+    /// Selecting a local-changes row opens the staging view, instead of
+    /// showing the changes as gitk does.
+    pub stage_local_changes: bool,
     pub hide_remotes: bool,
     pub auto_copy: bool,
     pub autosel_len: usize,
@@ -215,6 +220,9 @@ pub struct Prefs {
     pub main_font_size: f32,
     pub text_font_size: f32,
     pub ui_font_size: f32,
+    /// Under WSLg, gitk-rs draws the window's title bar (WSLg's ignores the
+    /// theme). Read when gitk-rs starts.
+    pub own_title_bar: bool,
     // Remembered state of the diff toolbar
     pub diff_context: u32,
     pub ignore_space: bool,
@@ -226,6 +234,8 @@ impl Default for Prefs {
             max_graph_width: 16,
             max_graph_pct: 50,
             show_local_changes: true,
+            show_untracked: true,
+            stage_local_changes: true,
             hide_remotes: false,
             auto_copy: false,
             autosel_len: 40,
@@ -241,6 +251,7 @@ impl Default for Prefs {
             main_font_size: 13.0,
             text_font_size: 13.0,
             ui_font_size: 13.0,
+            own_title_bar: true,
             diff_context: 3,
             ignore_space: false,
         }

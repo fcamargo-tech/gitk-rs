@@ -20,7 +20,9 @@ pub mod dialogs;
 pub mod files;
 pub mod keys;
 pub mod menu;
+pub mod staging;
 pub mod theme;
+pub mod title_bar;
 pub mod toolbar;
 
 use std::hash::{Hash as _, Hasher as _};
@@ -140,6 +142,12 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
         Theme::Dark => (egui::ThemePreference::Dark, egui::Theme::Dark),
     };
     ctx.set_theme(theme);
+    // The window frame, where the platform draws it in the window's theme
+    // (Windows, Wayland, some X11 window managers; see `title_bar` for WSLg).
+    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(match app.prefs.theme {
+        Theme::Light => egui::SystemTheme::Light,
+        Theme::Dark => egui::SystemTheme::Dark,
+    }));
     let ui_size = app.prefs.ui_font_size;
     let text_size = app.prefs.text_font_size;
     let visuals = theme::visuals(app.prefs.theme, &app.prefs.colors);
@@ -188,6 +196,7 @@ impl eframe::App for GitkApp {
         self.process_messages();
         let ctx = ui.ctx().clone();
         apply_style(self, &ctx);
+        staging::keys(self, &ctx);
         keys::handle(self, &ctx);
 
         // (Not inside `ctx.input`: egui's context lock is not reentrant.)
@@ -205,45 +214,30 @@ impl eframe::App for GitkApp {
         let total = ui.available_rect_before_wrap();
         // The panes keep their share of the window when its size changes.
         let forced = self.window.pane_sizes(total.size());
-        egui::Panel::top("menu_bar").show(ui, |ui| menu::show(self, ui));
-        let mut upper = egui::Panel::top("upper")
-            .resizable(true)
-            .default_size(total.height() * 0.45)
-            .min_size(120.0)
-            .frame(egui::Frame::new().fill(self.prefs.colors.ui));
-        let mut files = egui::Panel::right("file_list")
-            .resizable(true)
-            .default_size(total.width() * 0.3)
-            .min_size(120.0);
-        if let Some((height, width)) = forced {
-            upper = upper.exact_size(height);
-            files = files.exact_size(width);
+        let mut menu_bar = egui::Panel::top("menu_bar");
+        if self.window.undecorated {
+            menu_bar = menu_bar.frame(title_bar::frame(ui.style()));
         }
-        let upper_height = upper
-            .show(ui, |ui| {
-                egui::Panel::bottom("find_bar")
-                    .show_separator_line(false)
-                    .show(ui, |ui| toolbar::find_bar(self, ui));
-                egui::Panel::bottom("commit_bar")
-                    .show_separator_line(false)
-                    .show(ui, |ui| toolbar::commit_bar(self, ui));
-                egui::CentralPanel::no_frame().show(ui, |ui| commit_list::show(self, ui));
-            })
-            .response
-            .rect
-            .height();
-        let files_width = files
-            .show(ui, |ui| files::show(self, ui))
-            .response
-            .rect
-            .width();
-        if forced.is_none() {
-            self.window
-                .observe_panes(total.size(), upper_height, files_width);
+        menu_bar.show(ui, |ui| menu::show(self, ui));
+        if self.window.undecorated && viewport.maximized != Some(true) {
+            // Clear of the window's edges, which resize it.
+            let body = title_bar::inset(ui.available_rect_before_wrap());
+            ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
+                panes(self, ui, total, forced);
+            });
+        } else {
+            panes(self, ui, total, forced);
         }
-        egui::CentralPanel::default().show(ui, |ui| details_view::show(self, ui));
-
         dialogs::show(self, &ctx);
+        if self.window.undecorated {
+            title_bar::window_edges(&ctx, ui.visuals().dark_mode);
+        }
+    }
+
+    /// The interface colour, under the panes (around them when gitk-rs
+    /// draws the title bar). eframe's default is nearly black.
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        visuals.panel_fill.to_normalized_gamma_f32()
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -253,4 +247,66 @@ impl eframe::App for GitkApp {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.cleanup();
     }
+}
+
+/// The panes below the menu bar. `total`: the window's area, of which the
+/// panes keep their share (`forced`, when it changed).
+fn panes(app: &mut GitkApp, ui: &mut egui::Ui, total: egui::Rect, forced: Option<(f32, f32)>) {
+    let mut upper = egui::Panel::top("upper")
+        .resizable(true)
+        .default_size(total.height() * 0.45)
+        .min_size(120.0)
+        .frame(egui::Frame::new().fill(app.prefs.colors.ui));
+    let mut files = egui::Panel::right("file_list")
+        .resizable(true)
+        .default_size(total.width() * 0.3)
+        .min_size(120.0);
+    if let Some((height, width)) = forced {
+        upper = upper.exact_size(height);
+        files = files.exact_size(width);
+    }
+    let upper_height = upper
+        .show(ui, |ui| {
+            egui::Panel::bottom("find_bar")
+                .show_separator_line(false)
+                .show(ui, |ui| toolbar::find_bar(app, ui));
+            egui::Panel::bottom("commit_bar")
+                .show_separator_line(false)
+                .show(ui, |ui| toolbar::commit_bar(app, ui));
+            egui::CentralPanel::no_frame().show(ui, |ui| commit_list::show(app, ui));
+        })
+        .response
+        .rect
+        .height();
+    let files_width = files
+        .show(ui, |ui| {
+            if app.stage.active {
+                staging::file_lists(app, ui);
+            } else {
+                files::show(app, ui);
+            }
+        })
+        .response
+        .rect
+        .width();
+    if forced.is_none() {
+        app.window
+            .observe_panes(total.size(), upper_height, files_width);
+    }
+    if app.stage.active {
+        egui::Panel::bottom("commit_panel")
+            .resizable(true)
+            .default_size(total.height() * 0.2)
+            .min_size(110.0)
+            .show(ui, |ui| staging::commit_panel(app, ui));
+    }
+    // The bottom margin of the side panels, so that the diff ends level
+    // with the file list.
+    let details = egui::Frame::central_panel(ui.style()).inner_margin(egui::Margin {
+        bottom: 2,
+        ..egui::Margin::same(8)
+    });
+    egui::CentralPanel::default()
+        .frame(details)
+        .show(ui, |ui| details_view::show(app, ui));
 }
