@@ -141,11 +141,13 @@ WSLg's window manager draws the frames of X11 windows in light colours only,
 whatever the window's theme. So under WSLg, gitk-rs draws its own title bar,
 as VS Code does: the menu bar shows the window's title and buttons, moves the
 window when dragged and maximizes it when double-clicked, and the window's
-edges resize it. The preference "Draw the title bar" turns this off (from the
-next start); `GITK_RS_TITLE_BAR=own` or `system` forces the choice, on any
-platform. Elsewhere, the window frame follows the theme where the
-platform allows it (Windows, Wayland, X11 window managers that honour
-`_GTK_THEME_VARIANT`).
+edges resize it. So does a clear band just outside them, on which gitk-rs
+draws the window's shadow instead of WSLg's (which takes no presses, though
+the resize cursor stays over it). The preference "Draw the title bar" turns
+this off (from the next start); `GITK_RS_TITLE_BAR=own` or `system` forces
+the choice, on any platform. Elsewhere, the window frame follows the theme
+where the platform allows it (Windows, Wayland, X11 window managers that
+honour `_GTK_THEME_VARIANT`).
 
 Under WSLg, X11 does not know where Windows' windows are. With several
 monitors, gitk-rs therefore asks Windows (through `powershell.exe`) which

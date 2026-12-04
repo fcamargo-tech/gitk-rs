@@ -33,7 +33,7 @@ smallvec = "1.16"
 # (WSLg, Weston, ...) winit's fallback title bar has crude placeholder buttons;
 # its Adwaita-style decorations look like a native GNOME window instead.
 [target.'cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))'.dependencies]
-winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "wayland-csd-adwaita"] }
 # Monitors and the focused window, to open the window on the right monitor.
 x11rb = { version = "0.13", default-features = false, features = ["randr"] }
 

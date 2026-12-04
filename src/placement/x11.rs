@@ -1,5 +1,6 @@
 //! The monitors of an X11 desktop and the point the command was started
-//! from, read with a short-lived connection before the window exists.
+//! from, read with a short-lived connection before the window exists; and
+//! under WSLg, the window type that keeps WSLg's shadow off the window.
 //!
 //! winit gives the window's position in points, and turns it into pixels
 //! with a scale factor of its own choosing, so that choice is repeated here
@@ -7,8 +8,9 @@
 
 use x11rb::connection::{Connection as _, RequestConnection as _};
 use x11rb::protocol::randr::{self, ConnectionExt as _};
-use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt as _, Window};
+use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt as _, PropMode, Window};
 use x11rb::rust_connection::RustConnection;
+use x11rb::wrapper::ConnectionExt as _;
 
 use super::{Monitor, PxRect};
 
@@ -242,6 +244,24 @@ impl Desktop {
             i32::from(corner.dst_x) + i32::from(geometry.width) / 2,
             i32::from(corner.dst_y) + i32::from(geometry.height) / 2,
         ))
+    }
+
+    /// Asks WSLg's window manager (Weston) not to draw its shadow around
+    /// `window`, before the window is mapped. Weston draws none around a
+    /// window whose types include `_KDE_NET_WM_WINDOW_TYPE_OVERRIDE`. Listed
+    /// after `_NET_WM_WINDOW_TYPE_NORMAL`, the type Weston goes by, that
+    /// type changes nothing else.
+    pub fn hide_wslg_shadow(&self, window: Window) -> Option<()> {
+        let atom = |name: &[u8]| Some(self.conn.intern_atom(false, name).ok()?.reply().ok()?.atom);
+        let types = [
+            atom(b"_NET_WM_WINDOW_TYPE_NORMAL")?,
+            atom(b"_KDE_NET_WM_WINDOW_TYPE_OVERRIDE")?,
+        ];
+        let property = atom(b"_NET_WM_WINDOW_TYPE")?;
+        self.conn
+            .change_property32(PropMode::REPLACE, window, property, AtomEnum::ATOM, &types)
+            .ok()?;
+        self.conn.sync().ok()
     }
 
     fn pointer(&self) -> Option<(i32, i32)> {

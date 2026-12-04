@@ -219,6 +219,17 @@ impl eframe::App for GitkApp {
         if self.window.minimize_on_close && viewport.close_requested() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
+        // egui's root `Ui` covers the rim too.
+        let mut inside_rim;
+        let ui = if self.window.rim {
+            title_bar::paint_window(ui);
+            let window = ctx.content_rect();
+            inside_rim = ui.new_child(egui::UiBuilder::new().max_rect(window));
+            inside_rim.set_clip_rect(window);
+            &mut inside_rim
+        } else {
+            ui
+        };
         let total = ui.available_rect_before_wrap();
         // The panes keep their share of the window when its size changes.
         let forced = self.window.pane_sizes(total.size());
@@ -248,9 +259,20 @@ impl eframe::App for GitkApp {
     }
 
     /// The interface colour, under the panes (around them when gitk-rs
-    /// draws the title bar). eframe's default is nearly black.
+    /// draws the title bar), or the rim's, the window's being painted on it.
+    /// eframe's default is nearly black.
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
-        visuals.panel_fill.to_normalized_gamma_f32()
+        if self.window.rim {
+            title_bar::RIM_FILL
+        } else {
+            visuals.panel_fill.to_normalized_gamma_f32()
+        }
+    }
+
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        if self.window.rim {
+            title_bar::exclude_rim(raw_input);
+        }
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

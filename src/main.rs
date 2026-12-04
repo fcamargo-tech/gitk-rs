@@ -93,8 +93,10 @@ fn main() -> ExitCode {
         placement::stored::<settings::Prefs>(APP_ID, settings::Prefs::STORAGE_KEY)
             .is_none_or(|p| p.own_title_bar)
     });
+    // Under WSLg, with a clear rim around it: see `ui::title_bar::RIM`.
+    let rim = own_title_bar && ui::title_bar::available();
     if own_title_bar {
-        viewport = viewport.with_decorations(false);
+        viewport = viewport.with_decorations(false).with_transparent(rim);
     }
     // Without an X11 desktop to place the window on, eframe restores what
     // it can (the size on Wayland, also the position on Windows and macOS).
@@ -123,6 +125,7 @@ fn main() -> ExitCode {
     if own_title_bar {
         tracker.set_undecorated();
     }
+    tracker.rim = rim;
     #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
     {
         tracker.minimize_on_close = backend::is_wslg() && backend::uses_x11();
@@ -138,7 +141,14 @@ fn main() -> ExitCode {
     let result = eframe::run_native(
         APP_ID,
         options,
-        Box::new(move |cc| Ok(Box::new(app::GitkApp::new(cc, repo, &cli, tracker)))),
+        Box::new(move |cc| {
+            // (The window shows after the first frame.)
+            #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+            if rim {
+                ui::title_bar::hide_wslg_shadow(cc);
+            }
+            Ok(Box::new(app::GitkApp::new(cc, repo, &cli, tracker)))
+        }),
     );
     match result {
         Ok(()) => ExitCode::SUCCESS,
