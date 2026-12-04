@@ -67,6 +67,14 @@ Set `RUST_LOG=debug` for diagnostic logging.
   format, the theme, the interface, diff, highlight, label and graph-line
   colours, and font sizes. The light theme is gitk's; the dark one follows
   VS Code's default theme, Dark Modern. View → Theme switches between them.
+- **Window**: it opens on the monitor of the window that has the focus
+  (normally the terminal it was started from), with the size, position and
+  pane layout it had when it was closed, as far as they fit there. On another
+  monitor it keeps its place relative to the monitor, and its size adjusted to
+  that monitor's scale; if the monitor it was closed on is gone, it opens
+  centred. The panes keep their share of the
+  window when it is resized. Positions can be chosen on X11 (and WSLg) only:
+  on Wayland the compositor places windows.
 - **Key bindings**: all of gitk's (Help → Key bindings), for example
   `p/n`, `j/k`, `z/x`, `b/f`, `Space`, `/`, `Ctrl-F`, `Ctrl-S`, `F5`, `F4`.
 
@@ -110,6 +118,11 @@ Under WSLg, gitk-rs uses X11 even when Wayland is available. This makes
 Windows draw the window frame natively, as it does for the Tcl/Tk gitk. WSLg
 leaves a stale shadow behind when a window that draws its own frame is
 maximized. Set `GITK_RS_BACKEND=x11` or `wayland` to choose explicitly.
+
+Under WSLg, X11 does not know where Windows' windows are. With several
+monitors, gitk-rs therefore asks Windows (through `powershell.exe`) which
+monitor the focused window is on. This runs while gitk-rs starts and takes
+about half a second.
 
 WSLg's GPU driver (Mesa's d3d12) is slow for egui: a frame takes 30 to 60 ms,
 so moving the mouse or dragging a divider lags. Under WSLg, gitk-rs therefore
@@ -188,6 +201,7 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 | `src/find.rs` | Find bar matching and the `git diff-tree` based searches |
 | `src/details.rs` | The details-pane document: header lines, diff rows, filters, links |
 | `src/settings.rs` | Preferences, colour themes and date formatting |
+| `src/placement/` | Window placement: monitors and the focused window (X11, WSLg), saved geometry and pane layout |
 | `src/app.rs` | Application state, background jobs and all actions |
 | `src/ui/` | egui rendering: commit list, toolbars, details view, file list, menus, keys, dialogs |
 | `packaging/` | Debian packaging: build image, copyright file, man page |

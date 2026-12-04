@@ -190,13 +190,36 @@ impl eframe::App for GitkApp {
         apply_style(self, &ctx);
         keys::handle(self, &ctx);
 
+        // (Not inside `ctx.input`: egui's context lock is not reentrant.)
+        let pixels_per_point = ctx.pixels_per_point();
+        let viewport = ctx.input(|i| i.viewport().clone());
+        if let Some(pos) = self.window.misplaced(&viewport, pixels_per_point) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+        }
+        if self.window.maximize_now(&viewport) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+        } else if self.window.maximizing() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        self.window.observe_window(&viewport, pixels_per_point);
         let total = ui.available_rect_before_wrap();
+        // The panes keep their share of the window when its size changes.
+        let forced = self.window.pane_sizes(total.size());
         egui::Panel::top("menu_bar").show(ui, |ui| menu::show(self, ui));
-        egui::Panel::top("upper")
+        let mut upper = egui::Panel::top("upper")
             .resizable(true)
             .default_size(total.height() * 0.45)
             .min_size(120.0)
-            .frame(egui::Frame::new().fill(self.prefs.colors.ui))
+            .frame(egui::Frame::new().fill(self.prefs.colors.ui));
+        let mut files = egui::Panel::right("file_list")
+            .resizable(true)
+            .default_size(total.width() * 0.3)
+            .min_size(120.0);
+        if let Some((height, width)) = forced {
+            upper = upper.exact_size(height);
+            files = files.exact_size(width);
+        }
+        let upper_height = upper
             .show(ui, |ui| {
                 egui::Panel::bottom("find_bar")
                     .show_separator_line(false)
@@ -205,12 +228,19 @@ impl eframe::App for GitkApp {
                     .show_separator_line(false)
                     .show(ui, |ui| toolbar::commit_bar(self, ui));
                 egui::CentralPanel::no_frame().show(ui, |ui| commit_list::show(self, ui));
-            });
-        egui::Panel::right("file_list")
-            .resizable(true)
-            .default_size(total.width() * 0.3)
-            .min_size(120.0)
-            .show(ui, |ui| files::show(self, ui));
+            })
+            .response
+            .rect
+            .height();
+        let files_width = files
+            .show(ui, |ui| files::show(self, ui))
+            .response
+            .rect
+            .width();
+        if forced.is_none() {
+            self.window
+                .observe_panes(total.size(), upper_height, files_width);
+        }
         egui::CentralPanel::default().show(ui, |ui| details_view::show(self, ui));
 
         dialogs::show(self, &ctx);

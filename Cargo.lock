@@ -1306,11 +1306,13 @@ dependencies = [
  "jiff",
  "log",
  "regex",
+ "ron",
  "serde",
  "smallvec",
  "tempfile",
  "thiserror 2.0.21",
  "winit",
+ "x11rb",
 ]
 
 [[package]]

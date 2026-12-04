@@ -1,2 +1,2 @@
 # Product names clippy would otherwise want in backticks; ".." keeps the defaults.
-doc-valid-idents = ["WSLg", ".."]
+doc-valid-idents = ["WSLg", "RandR", ".."]

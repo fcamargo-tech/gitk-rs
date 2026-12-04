@@ -9,6 +9,7 @@ mod details;
 mod find;
 mod git;
 mod graph;
+mod placement;
 mod settings;
 mod store;
 mod ui;
@@ -17,6 +18,9 @@ mod view;
 use std::process::ExitCode;
 
 use eframe::egui;
+
+/// The application id: eframe's storage directory and the window's class.
+const APP_ID: &str = "gitk-rs";
 
 fn main() -> ExitCode {
     // winit and arboard warn about harmless display quirks (under WSLg, on
@@ -43,6 +47,12 @@ fn main() -> ExitCode {
     };
     #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
     backend::prefer_software_gl();
+    // Where the window goes. Under WSLg this asks Windows, which takes a
+    // while, so it starts first.
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    let probe = backend::uses_x11()
+        .then(|| placement::Probe::start(backend::is_wslg()))
+        .flatten();
 
     let cwd = match std::env::current_dir() {
         Ok(d) => d,
@@ -60,21 +70,47 @@ fn main() -> ExitCode {
     };
     cli.detect_paths(&repo);
 
+    let saved = placement::load(APP_ID).unwrap_or_default();
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title(format!("gitk: {}", repo.display_name()))
+        .with_app_id(APP_ID)
+        .with_inner_size(placement::DEFAULT_SIZE)
+        .with_min_inner_size([500.0, 400.0]);
+    // Without an X11 desktop to place the window on, eframe restores what
+    // it can (the size on Wayland, also the position on Windows and macOS).
+    let mut persist_window = true;
+    let mut desktop = placement::Desktop::default();
+    let mut placement = None;
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    if let Some(probe) = probe {
+        desktop = probe.finish();
+        let p = placement::place(&saved, &desktop.monitors, desktop.origin);
+        log::debug!("placing the window: {p:?}");
+        // winit turns the size into pixels with the scale of the monitor
+        // the window lands on, but the position with the scale it guesses
+        // for the new window. (A maximized window is maximized once there:
+        // see `Tracker::maximize_now`.)
+        viewport = viewport.with_inner_size([p.size.0 as f32 / p.scale, p.size.1 as f32 / p.scale]);
+        if let Some((x, y)) = p.pos {
+            let scale = desktop.scale.unwrap_or(p.scale);
+            viewport = viewport.with_position([x as f32 / scale, y as f32 / scale]);
+        }
+        placement = Some(p);
+        persist_window = false;
+    }
+    let tracker = placement::Tracker::new(saved, desktop.monitors, placement.as_ref());
+
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(format!("gitk: {}", repo.display_name()))
-            .with_app_id("gitk-rs")
-            .with_inner_size([1200.0, 850.0])
-            .with_min_inner_size([500.0, 400.0]),
-        persist_window: true,
+        viewport,
+        persist_window,
         #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
         event_loop_builder: backend::event_loop_hook(),
         ..Default::default()
     };
     let result = eframe::run_native(
-        "gitk-rs",
+        APP_ID,
         options,
-        Box::new(move |cc| Ok(Box::new(app::GitkApp::new(cc, repo, &cli)))),
+        Box::new(move |cc| Ok(Box::new(app::GitkApp::new(cc, repo, &cli, tracker)))),
     );
     match result {
         Ok(()) => ExitCode::SUCCESS,

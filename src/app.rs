@@ -24,6 +24,7 @@ use crate::git::refs::{NearTags, Refs};
 use crate::git::tree::{self, TreeEntry};
 use crate::git::{self, Oid, Repo};
 use crate::graph::GraphLayout;
+use crate::placement::{self, Tracker};
 use crate::settings::Prefs;
 use crate::store::CommitStore;
 use crate::ui::commit_list::CommitListState;
@@ -257,6 +258,8 @@ pub struct GitkApp {
     pub focus_search: bool,
 
     pub dialogs: Dialogs,
+    /// The window's geometry and pane layout, saved between sessions.
+    pub window: Tracker,
     temp_dir: Option<PathBuf>,
     patch_num: u32,
 }
@@ -273,7 +276,7 @@ impl std::fmt::Debug for GitkApp {
 const VIEWS_KEY: &str = "gitk-rs/views";
 
 impl GitkApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, repo: Repo, cli: &Cli) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, repo: Repo, cli: &Cli, window: Tracker) -> Self {
         let (tx, rx) = mpsc::channel();
         let jobs = Jobs {
             tx,
@@ -353,6 +356,7 @@ impl GitkApp {
             focus_sha: false,
             focus_search: false,
             dialogs: Dialogs::default(),
+            window,
             temp_dir: None,
             patch_num: 0,
         };
@@ -364,9 +368,10 @@ impl GitkApp {
         &self.jobs.ctx
     }
 
-    /// Saves preferences and remembered views.
+    /// Saves preferences, remembered views and the window state.
     pub fn save_state(&self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, Prefs::STORAGE_KEY, &self.prefs);
+        eframe::set_value(storage, placement::STORAGE_KEY, &self.window.state);
         let perm: Vec<&View> = self.views.iter().skip(1).filter(|v| v.perm).collect();
         eframe::set_value(storage, VIEWS_KEY, &perm);
     }

@@ -26,7 +26,9 @@ const SOFTWARE_GL_VAR: &str = "LIBGL_ALWAYS_SOFTWARE";
 /// Mesa's environment variable that names the driver to use.
 const GALLIUM_DRIVER_VAR: &str = "GALLIUM_DRIVER";
 
-fn is_wslg() -> bool {
+/// Whether gitk-rs runs under WSLg (Windows' Linux GUI support).
+#[must_use]
+pub fn is_wslg() -> bool {
     Path::new("/mnt/wslg").is_dir()
 }
 
@@ -51,13 +53,30 @@ pub fn choose(forced: Option<&str>, wslg: bool, x11_display: bool) -> Option<Bac
     (wslg && x11_display).then_some(Backend::X11)
 }
 
+fn has_display(var: &str) -> bool {
+    std::env::var_os(var).is_some_and(|d| !d.is_empty())
+}
+
+/// The backend chosen from the environment, if any.
+fn from_environment() -> Option<Backend> {
+    let forced = std::env::var(ENV_VAR).ok();
+    choose(forced.as_deref(), is_wslg(), has_display("DISPLAY"))
+}
+
+/// Whether the window will be an X11 window: X11 was chosen, or winit, which
+/// prefers Wayland, has no Wayland display to use.
+#[must_use]
+pub fn uses_x11() -> bool {
+    match from_environment() {
+        Some(backend) => backend == Backend::X11,
+        None => !has_display("WAYLAND_DISPLAY") && has_display("DISPLAY"),
+    }
+}
+
 /// The eframe hook selecting the backend chosen from the environment, if any.
 #[must_use]
 pub fn event_loop_hook() -> Option<eframe::EventLoopBuilderHook> {
-    let forced = std::env::var(ENV_VAR).ok();
-    let wslg = is_wslg();
-    let x11_display = std::env::var_os("DISPLAY").is_some_and(|d| !d.is_empty());
-    let backend = choose(forced.as_deref(), wslg, x11_display)?;
+    let backend = from_environment()?;
     log::info!("using the {backend:?} backend");
     Some(Box::new(move |builder| match backend {
         Backend::X11 => {
