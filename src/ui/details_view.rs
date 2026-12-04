@@ -97,13 +97,11 @@ fn options_bar(app: &mut GitkApp, ui: &mut Ui) {
             app.reload_diff();
         }
         let before = app.details.word_diff;
-        egui::ComboBox::from_id_salt("word_diff")
-            .selected_text(app.details.word_diff.label())
-            .show_ui(ui, |ui| {
-                for w in WordDiff::ALL {
-                    ui.selectable_value(&mut app.details.word_diff, w, w.label());
-                }
-            });
+        super::combo_box("word_diff", app.details.word_diff.label()).show_ui(ui, |ui| {
+            for w in WordDiff::ALL {
+                ui.selectable_value(&mut app.details.word_diff, w, w.label());
+            }
+        });
         if before != app.details.word_diff {
             app.reload_diff();
         }
@@ -559,7 +557,7 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
         ui.ctx().copy_text(text);
     }
 
-    response.context_menu(|ui| diff_menu(app, ui));
+    super::context_menu(&response, |ui| diff_menu(app, ui));
 }
 
 fn open_url(app: &mut GitkApp, ui: &Ui, url: &str) {

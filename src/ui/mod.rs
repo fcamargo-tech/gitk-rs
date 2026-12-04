@@ -165,6 +165,54 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
     });
 }
 
+/// Background of the highlighted entry in menus and drop-down lists (white
+/// text), the accent colour of Windows and VS Code.
+const MENU_HIGHLIGHT: Color32 = Color32::from_rgb(0x00, 0x78, 0xd4);
+
+/// The style of menus, context menus and drop-down lists: egui's menu style
+/// with a clearly visible highlighted entry. egui's own hover colour is a
+/// light grey, almost the same as gitk's grey menus.
+pub fn menu_style(style: &mut egui::Style) {
+    egui::menu::menu_style(style);
+    let w = &mut style.visuals.widgets;
+    for v in [&mut w.hovered, &mut w.active, &mut w.open] {
+        v.weak_bg_fill = MENU_HIGHLIGHT;
+        v.bg_fill = MENU_HIGHLIGHT;
+        v.fg_stroke.color = Color32::WHITE;
+    }
+}
+
+/// The style of the menu bar's own buttons (File, Edit...): a subtle
+/// highlight under the pointer and while their menu is open.
+fn menu_bar_style(style: &mut egui::Style) {
+    egui::menu::menu_style(style);
+    let fill = if style.visuals.dark_mode {
+        Color32::from_rgb(0x2e, 0x30, 0x31)
+    } else {
+        Color32::from_gray(0xc4)
+    };
+    let w = &mut style.visuals.widgets;
+    for v in [&mut w.hovered, &mut w.active, &mut w.open] {
+        v.weak_bg_fill = fill;
+        v.bg_fill = fill;
+    }
+}
+
+/// Shows a context menu (in [`menu_style`]) when `response` is
+/// secondary-clicked.
+pub fn context_menu(response: &egui::Response, add_contents: impl FnOnce(&mut egui::Ui)) {
+    egui::Popup::context_menu(response)
+        .style(menu_style)
+        .show(add_contents);
+}
+
+/// A drop-down list whose popup is in [`menu_style`].
+pub fn combo_box<'a>(id_salt: &str, selected_text: &'a str) -> egui::ComboBox<'a> {
+    egui::ComboBox::from_id_salt(id_salt)
+        .selected_text(selected_text)
+        .popup_style(menu_style.into())
+}
+
 /// Paints a full-width background so a pane matches gitk's white canvases.
 fn pane_frame(prefs: &Prefs) -> egui::Frame {
     egui::Frame::new().fill(prefs.colors.bg)

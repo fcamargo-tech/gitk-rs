@@ -238,7 +238,7 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
         Some(Action::ShowTag(tag)) => app.show_tag(tag),
         None => {}
     }
-    response.context_menu(|ui| {
+    super::context_menu(&response, |ui| {
         if app.list.ctx_head.is_some() {
             head_menu(app, ui);
         } else {

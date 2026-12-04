@@ -111,35 +111,29 @@ pub fn find_bar(app: &mut GitkApp, ui: &mut Ui) {
 
         let mut changed = false;
         let before = app.find.kind;
-        egui::ComboBox::from_id_salt("find_type")
-            .selected_text(app.find.kind.label())
-            .show_ui(ui, |ui| {
-                for t in FindType::ALL {
-                    ui.selectable_value(&mut app.find.kind, t, t.label());
-                }
-            });
+        super::combo_box("find_type", app.find.kind.label()).show_ui(ui, |ui| {
+            for t in FindType::ALL {
+                ui.selectable_value(&mut app.find.kind, t, t.label());
+            }
+        });
         changed |= before != app.find.kind;
 
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let containing = app.find.kind == FindType::Containing;
             ui.add_enabled_ui(containing, |ui| {
                 let before = app.find.field;
-                egui::ComboBox::from_id_salt("find_field")
-                    .selected_text(app.find.field.label())
-                    .show_ui(ui, |ui| {
-                        for f in FindField::ALL {
-                            ui.selectable_value(&mut app.find.field, f, f.label());
-                        }
-                    });
+                super::combo_box("find_field", app.find.field.label()).show_ui(ui, |ui| {
+                    for f in FindField::ALL {
+                        ui.selectable_value(&mut app.find.field, f, f.label());
+                    }
+                });
                 changed |= before != app.find.field;
                 let before = app.find.mode;
-                egui::ComboBox::from_id_salt("find_mode")
-                    .selected_text(app.find.mode.label())
-                    .show_ui(ui, |ui| {
-                        for m in MatchMode::ALL {
-                            ui.selectable_value(&mut app.find.mode, m, m.label());
-                        }
-                    });
+                super::combo_box("find_mode", app.find.mode.label()).show_ui(ui, |ui| {
+                    for m in MatchMode::ALL {
+                        ui.selectable_value(&mut app.find.mode, m, m.label());
+                    }
+                });
                 changed |= before != app.find.mode;
             });
 

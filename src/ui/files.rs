@@ -84,7 +84,7 @@ fn patch_list(app: &mut GitkApp, ui: &mut Ui) {
         if resp.clicked() {
             clicked = Some(i);
         }
-        resp.context_menu(|ui| file_menu(app, ui, name, true));
+        super::context_menu(&resp, |ui| file_menu(app, ui, name, true));
     }
     if let Some(i) = clicked {
         app.scroll_to_file(Some(i));
@@ -129,7 +129,7 @@ fn tree_list(app: &mut GitkApp, ui: &mut Ui) {
             }
         }
         if !e.is_dir {
-            resp.context_menu(|ui| file_menu(app, ui, &e.path, false));
+            super::context_menu(&resp, |ui| file_menu(app, ui, &e.path, false));
         }
         if e.is_dir && !open {
             hidden_below = Some(e.depth);
