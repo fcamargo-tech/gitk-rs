@@ -51,6 +51,14 @@ Set `RUST_LOG=debug` for diagnostic logging.
 - **File list**: Patch mode (files in the diff, click to scroll) and Tree mode
   (the commit's tree; click a file to view it). The context menu offers
   highlight this too/only, external diff, blame parent commit and copy path.
+- **Staging view** (a built-in git gui): selecting a local-changes row, or
+  File → Stage and commit, turns the lower panes into the unstaged and staged
+  files and a commit message editor. Click a file to see its diff;
+  double-click it (or press `Ctrl-T` / `Ctrl-U`) to stage or unstage it; its
+  context menu also discards its changes. Each hunk of the diff has Stage (or
+  Unstage) and Discard buttons, and the diff's context menu does the same for
+  the selected lines. Below the diff: Amend last commit, Sign off, and Commit
+  (`Ctrl-Enter`).
 - **Find bar**: containing / touching paths / adding-removing string /
   changing lines matching, with exact, ignore-case and regexp modes on all
   fields or just one.
@@ -72,9 +80,9 @@ Set `RUST_LOG=debug` for diagnostic logging.
   pane layout it had when it was closed, as far as they fit there. On another
   monitor it keeps its place relative to the monitor, and its size adjusted to
   that monitor's scale; if the monitor it was closed on is gone, it opens
-  centred. The panes keep their share of the
-  window when it is resized. Positions can be chosen on X11 (and WSLg) only:
-  on Wayland the compositor places windows.
+  centred. The panes keep their share of the window when it is resized.
+  Positions can be chosen on X11 (and WSLg) only: on Wayland the compositor
+  places windows.
 - **Key bindings**: all of gitk's (Help → Key bindings), for example
   `p/n`, `j/k`, `z/x`, `b/f`, `Space`, `/`, `Ctrl-F`, `Ctrl-S`, `F5`, `F4`.
 
@@ -194,7 +202,7 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 
 | Path | Contents |
 | --- | --- |
-| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees |
+| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees, staging and committing |
 | `src/graph.rs` | Incremental lane layout with per-chunk checkpoints |
 | `src/store.rs` | Loaded commits, lookup by id and prefix, children |
 | `src/view.rs`, `src/cli.rs` | Views (saved `git log` argument sets) and command-line parsing |
@@ -203,7 +211,8 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 | `src/settings.rs` | Preferences, colour themes and date formatting |
 | `src/placement/` | Window placement: monitors and the focused window (X11, WSLg), saved geometry and pane layout |
 | `src/app.rs` | Application state, background jobs and all actions |
-| `src/ui/` | egui rendering: commit list, toolbars, details view, file list, menus, keys, dialogs |
+| `src/app/staging.rs` | The staging view's state and actions |
+| `src/ui/` | egui rendering: commit list, toolbars, details view, file list, staging view, menus, keys, dialogs |
 | `packaging/` | Debian packaging: build image, copyright file, man page |
 
 Background work (log loading, diffs, near tags, git find, git commands) runs on

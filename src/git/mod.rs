@@ -9,6 +9,7 @@ pub mod diff;
 pub mod loader;
 pub mod oid;
 pub mod refs;
+pub mod stage;
 pub mod tree;
 
 use std::ffi::OsStr;

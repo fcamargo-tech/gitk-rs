@@ -90,6 +90,10 @@ fn options_bar(app: &mut GitkApp, ui: &mut Ui) {
         if resp.changed() && !resp.dragged() || resp.drag_stopped() {
             app.reload_diff();
         }
+        // Staging needs the exact line diff.
+        if app.stage.active {
+            return;
+        }
         if ui
             .checkbox(&mut app.prefs.ignore_space, "Ignore space change")
             .changed()
@@ -422,6 +426,18 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
             painter.galley(pos2(left, gy), galley.clone(), app.prefs.colors.fg);
         }
 
+        // The staging view's hunk buttons, at the right edge of the view.
+        let mut hunk_action = None;
+        if app.stage.active && app.stage.has_hunks() {
+            let right = content.left() + viewport.max.x - 4.0;
+            for (row, ..) in &views {
+                let y = content.top() + *row as f32 * row_h;
+                if let Some(a) = super::staging::hunk_buttons(app, ui, *row, right, y, row_h) {
+                    hunk_action = Some(a);
+                }
+            }
+        }
+
         // Mouse: hit-testing helpers.
         let to_text_pos = |p: Pos2| -> TextPos {
             let row = (((p.y - content.top()) / row_h).floor().max(0.0) as usize)
@@ -524,7 +540,7 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
                 app.details.view.ctx_row = Some(to_text_pos(p).row);
             }
         }
-        (response, click)
+        (response, click, hunk_action)
     });
 
     let st = &mut app.details.view;
@@ -534,7 +550,10 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
     app.details.visible_rows = (st.view_height / row_h.max(1.0)) as usize;
     app.diff_scrolled_to(top_row);
 
-    let (response, click) = output.inner;
+    let (response, click, hunk_action) = output.inner;
+    if let Some(action) = hunk_action {
+        super::staging::run_hunk_action(app, action);
+    }
     match click {
         Some(Click::Commit(id)) => {
             if !app.select_id(id, true) {
@@ -573,6 +592,15 @@ fn open_url(app: &mut GitkApp, ui: &Ui, url: &str) {
 /// gitk's `diff_menu` plus copy commands.
 fn diff_menu(app: &mut GitkApp, ui: &mut Ui) {
     let row = app.details.view.ctx_row;
+    if app.stage.active {
+        let rows = app
+            .details
+            .view
+            .selection
+            .filter(|(a, b)| a != b)
+            .map(|(a, b)| (a.row.min(b.row), a.row.max(b.row)));
+        super::staging::diff_menu(app, ui, rows, row);
+    }
     let is_commit = matches!(app.details.content, Content::Commit(_));
     let line = row.and_then(|r| app.details.doc.diff_line(r));
     let has_origin = is_commit

@@ -49,6 +49,11 @@ f\t\tScroll diff view to next file
 <{m}-KP->\tDecrease font size
 <{m}-minus>\tDecrease font size
 <F5>\t\tUpdate
+
+In the staging view (select a local-changes row):
+<{m}-T>\t\tStage the file shown
+<{m}-U>\t\tUnstage the file shown
+<{m}-Enter>\tCommit
 "
     )
 }

@@ -51,6 +51,14 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
                     app.dialogs.refs = Some(RefsDialog::default());
                 }
                 ui.separator();
+                let label = if app.stage.active {
+                    "Close the staging view"
+                } else {
+                    "Stage and commit"
+                };
+                if item(ui, label, "") {
+                    app.toggle_staging();
+                }
                 if item(ui, "Start git gui", "")
                     && let Err(e) = app.repo.spawn_detached("git", ["gui"])
                 {

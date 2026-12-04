@@ -59,6 +59,14 @@ struct LocalChanges {
     unstaged: bool,
 }
 
+/// Whether there are staged and unstaged changes (in `paths`): whether the
+/// local-changes rows are shown.
+#[must_use]
+pub fn has_local_changes(repo: &Repo, paths: &[String]) -> (bool, bool) {
+    let lc = detect_local_changes(repo, paths);
+    (lc.staged, lc.unstaged)
+}
+
 fn detect_local_changes(repo: &Repo, paths: &[String]) -> LocalChanges {
     let quiet_diff = |cached: bool| {
         let mut args = vec![

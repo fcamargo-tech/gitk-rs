@@ -196,8 +196,18 @@ impl Default for RefsDialog {
 pub enum ConfirmAction {
     CherryPick(Oid),
     Revert(Oid),
-    DeleteBranch { name: String, force: bool },
-    OverwriteBranch { name: String, id: Oid },
+    DeleteBranch {
+        name: String,
+        force: bool,
+    },
+    OverwriteBranch {
+        name: String,
+        id: Oid,
+    },
+    /// Throw away the unstaged changes of files.
+    DiscardFiles(Vec<String>),
+    /// Throw away part of the unstaged changes (a patch to reverse).
+    DiscardPatch(String),
 }
 
 #[derive(Debug)]
@@ -1097,6 +1107,8 @@ fn confirm_dialog(app: &mut GitkApp, ctx: &Context) {
             vec!["branch".into(), "-f".into(), name.clone(), id.to_hex()],
             After::RereadRefs,
         ),
+        ConfirmAction::DiscardFiles(paths) => app.discard_files_now(&paths),
+        ConfirmAction::DiscardPatch(patch) => app.discard_patch(patch),
     }
 }
 

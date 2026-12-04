@@ -20,6 +20,7 @@ pub mod dialogs;
 pub mod files;
 pub mod keys;
 pub mod menu;
+pub mod staging;
 pub mod theme;
 pub mod toolbar;
 
@@ -188,6 +189,7 @@ impl eframe::App for GitkApp {
         self.process_messages();
         let ctx = ui.ctx().clone();
         apply_style(self, &ctx);
+        staging::keys(self, &ctx);
         keys::handle(self, &ctx);
 
         // (Not inside `ctx.input`: egui's context lock is not reentrant.)
@@ -233,13 +235,26 @@ impl eframe::App for GitkApp {
             .rect
             .height();
         let files_width = files
-            .show(ui, |ui| files::show(self, ui))
+            .show(ui, |ui| {
+                if self.stage.active {
+                    staging::file_lists(self, ui);
+                } else {
+                    files::show(self, ui);
+                }
+            })
             .response
             .rect
             .width();
         if forced.is_none() {
             self.window
                 .observe_panes(total.size(), upper_height, files_width);
+        }
+        if self.stage.active {
+            egui::Panel::bottom("commit_panel")
+                .resizable(true)
+                .default_size(total.height() * 0.2)
+                .min_size(110.0)
+                .show(ui, |ui| staging::commit_panel(self, ui));
         }
         egui::CentralPanel::default().show(ui, |ui| details_view::show(self, ui));
 
