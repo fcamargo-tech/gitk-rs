@@ -530,8 +530,9 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
     let st = &mut app.details.view;
     st.offset = output.state.clamped_offset().y;
     st.view_height = output.inner_rect.height();
-    app.details.top_row = (st.offset / row_h.max(1.0)) as usize;
+    let top_row = (st.offset / row_h.max(1.0)) as usize;
     app.details.visible_rows = (st.view_height / row_h.max(1.0)) as usize;
+    app.diff_scrolled_to(top_row);
 
     let (response, click) = output.inner;
     match click {

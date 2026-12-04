@@ -185,6 +185,14 @@ impl Document {
         }
     }
 
+    /// The file shown at the top of the view when `top` is the first visible
+    /// row: the last file whose separator is at or above it. `None` stands
+    /// for the header and commit message ("Comments" in the file list).
+    #[must_use]
+    pub fn file_at_top(&self, top: usize) -> Option<usize> {
+        self.file_rows.iter().rposition(|&r| r <= top)
+    }
+
     /// Index of the file whose section contains `row`.
     #[must_use]
     pub fn file_at_row(&self, row: usize) -> Option<usize> {
@@ -490,6 +498,9 @@ mod tests {
         // header, blank, separator, hunk, -old, +new
         assert_eq!(doc.len(), 6);
         assert_eq!(doc.file_rows, [2]);
+        assert_eq!(doc.file_at_top(1), None);
+        assert_eq!(doc.file_at_top(2), Some(0));
+        assert_eq!(doc.file_at_top(5), Some(0));
         doc.set_filter(DiffFilter::Old);
         assert!(doc.to_text().contains("-old"));
         assert!(!doc.to_text().contains("+new"));

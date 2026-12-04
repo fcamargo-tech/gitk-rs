@@ -60,27 +60,24 @@ fn patch_list(app: &mut GitkApp, ui: &mut Ui) {
     let font = super::main_font(&app.prefs);
     let fg = app.prefs.colors.fg;
     let sel_bg = app.prefs.colors.select_bg;
-    let d = &app.details;
-    // Files visible in the diff pane are highlighted, like gitk does.
-    let top = d.top_row;
-    let bottom = d.top_row + d.visible_rows.max(1);
-    let file_count = d.doc.diff.files.len();
-    let visible = |i: usize| {
-        let start = d.doc.file_rows.get(i).copied().unwrap_or(usize::MAX);
-        let end = d.doc.file_rows.get(i + 1).copied().unwrap_or(d.doc.len());
-        start < bottom && end > top
-    };
-    let comments_visible = d.doc.file_rows.first().is_none_or(|&r| r > top);
-    let highlights: Vec<bool> = (0..file_count).map(visible).collect();
-    let names: Vec<String> = d.doc.diff.files.iter().map(|f| f.path.clone()).collect();
+    // One entry is highlighted: the file at the top of the diff, as in gitk.
+    let highlighted = app.highlighted_file();
+    let names: Vec<String> = app
+        .details
+        .doc
+        .diff
+        .files
+        .iter()
+        .map(|f| f.path.clone())
+        .collect();
 
-    let resp = entry(ui, "Comments", &font, fg, comments_visible, sel_bg);
+    let resp = entry(ui, "Comments", &font, fg, highlighted.is_none(), sel_bg);
     if resp.clicked() {
         app.scroll_to_file(None);
     }
     let mut clicked = None;
     for (i, name) in names.iter().enumerate() {
-        let resp = entry(ui, name, &font, fg, highlights[i], sel_bg);
+        let resp = entry(ui, name, &font, fg, highlighted == Some(i), sel_bg);
         if resp.clicked() {
             clicked = Some(i);
         }

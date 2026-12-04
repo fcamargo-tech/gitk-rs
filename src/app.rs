@@ -192,6 +192,15 @@ pub struct DetailsState {
     pending_jump: Option<(String, u32)>,
 }
 
+/// An entry clicked in the patch list.
+#[derive(Debug, Clone, Copy)]
+pub struct ChosenFile {
+    /// The file, or `None` for "Comments".
+    pub index: Option<usize>,
+    /// The diff's top row once it scrolled to the entry.
+    top_row: Option<usize>,
+}
+
 /// State of the file list pane.
 #[derive(Debug, Default)]
 pub struct FilesState {
@@ -200,6 +209,10 @@ pub struct FilesState {
     pub tree_id: Option<Oid>,
     pub open_dirs: HashSet<String>,
     pub selected: Option<String>,
+    /// The entry last clicked in the patch list. It stays highlighted until
+    /// the diff scrolls elsewhere, even when the diff cannot scroll it to the
+    /// top (a short file at the end), as in gitk.
+    pub chosen: Option<ChosenFile>,
     tree_req: u64,
 }
 
@@ -809,6 +822,7 @@ impl GitkApp {
         self.details.search_cur = None;
         self.details.view.clear_selection();
         self.files.selected = None;
+        self.files.chosen = None;
         let header = self.build_header();
         self.details.doc = Document::new(header, self.details.filter);
         self.recompute_search();
@@ -929,6 +943,7 @@ impl GitkApp {
     }
 
     pub fn set_diff_filter(&mut self, filter: DiffFilter) {
+        self.files.chosen = None;
         self.details.filter = filter;
         self.details.doc.set_filter(filter);
         self.recompute_search();
@@ -988,6 +1003,35 @@ impl GitkApp {
         self.details.scroll_to_row = Some(row.saturating_sub(1).min(row));
         self.files.selected =
             index.and_then(|i| self.details.doc.diff.files.get(i).map(|f| f.path.clone()));
+        self.files.chosen = Some(ChosenFile {
+            index,
+            top_row: None,
+        });
+    }
+
+    /// The entry of the patch list to highlight (`None` = "Comments"): the
+    /// one last clicked, or else the file at the top of the diff, as in gitk.
+    /// Like `f`/`b`, this skips the top row, which is often the blank line
+    /// above a file's separator.
+    #[must_use]
+    pub fn highlighted_file(&self) -> Option<usize> {
+        match self.files.chosen {
+            Some(c) => c.index,
+            None => self.details.doc.file_at_top(self.details.top_row + 1),
+        }
+    }
+
+    /// Records the diff's first visible row (called by the diff view after
+    /// each frame). Scrolling away from a clicked file releases it.
+    pub fn diff_scrolled_to(&mut self, top_row: usize) {
+        self.details.top_row = top_row;
+        if let Some(c) = &mut self.files.chosen {
+            match c.top_row {
+                None => c.top_row = Some(top_row),
+                Some(t) if t != top_row => self.files.chosen = None,
+                Some(_) => {}
+            }
+        }
     }
 
     /// `f` / `b`: next or previous file in the diff.
