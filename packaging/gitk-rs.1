@@ -75,7 +75,9 @@ Diagnostic logging level, for example \fBRUST_LOG=debug\fR.
 .B GITK_RS_BACKEND
 Windowing system to use: \fBx11\fR or \fBwayland\fR.
 By default gitk-rs uses Wayland when it is available, except under WSLg,
-where it uses X11 so that Windows draws the window frame.
+where it uses X11.
+There, gitk-rs draws its own title bar, in the theme's colours (WSLg draws
+window frames in light colours only), unless turned off in the preferences.
 .TP
 .B LIBGL_ALWAYS_SOFTWARE
 Mesa's switch for its software renderer.

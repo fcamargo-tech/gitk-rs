@@ -320,6 +320,8 @@ pub struct Tracker {
     framing: Option<(i32, i32)>,
     /// The scale factor to wait for before maximizing the window.
     maximize: Option<f32>,
+    /// The window has no frame: gitk-rs draws its title bar.
+    pub undecorated: bool,
 }
 
 impl Tracker {
@@ -335,7 +337,16 @@ impl Tracker {
             placed_at,
             framing: placed_at,
             maximize: placement.filter(|p| p.maximized).map(|p| p.scale),
+            undecorated: false,
         }
+    }
+
+    /// For a window without a frame (gitk-rs draws its title bar): its
+    /// position is its client area's.
+    pub fn set_undecorated(&mut self) {
+        self.undecorated = true;
+        self.state.frame = Some((0, 0));
+        self.framing = None;
     }
 
     /// Whether to maximize the window now: it opens unmaximized, and is
@@ -440,12 +451,18 @@ impl Tracker {
 /// opens it, so that the window can be created in the right place.
 #[must_use]
 pub fn load(app_id: &str) -> Option<WindowState> {
+    let mut state: WindowState = stored(app_id, STORAGE_KEY)?;
+    state.sanitize();
+    Some(state)
+}
+
+/// Reads a value from eframe's storage file, before eframe opens it.
+#[must_use]
+pub fn stored<T: serde::de::DeserializeOwned>(app_id: &str, key: &str) -> Option<T> {
     let path = eframe::storage_dir(app_id)?.join("app.ron");
     let text = std::fs::read_to_string(path).ok()?;
     let entries: std::collections::HashMap<String, String> = ron::from_str(&text).ok()?;
-    let mut state: WindowState = ron::from_str(entries.get(STORAGE_KEY)?).ok()?;
-    state.sanitize();
-    Some(state)
+    ron::from_str(entries.get(key)?).ok()
 }
 
 /// eframe's own record of the window, which it restores even when it does not

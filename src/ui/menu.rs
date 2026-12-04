@@ -121,5 +121,9 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
                     app.dialogs.keys = true;
                 }
             });
+            if app.window.undecorated {
+                let title = format!("gitk: {}", app.repo.display_name());
+                super::title_bar::rest_of_menu_bar(ui, &title);
+            }
         });
 }

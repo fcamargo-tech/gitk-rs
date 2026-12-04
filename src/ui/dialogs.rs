@@ -425,6 +425,13 @@ fn prefs_general(ui: &mut Ui, p: &mut Prefs) {
         ui.radio_value(&mut theme, Theme::Dark, "Dark");
         p.set_theme(theme);
     });
+    if super::title_bar::available() {
+        ui.checkbox(
+            &mut p.own_title_bar,
+            "Draw the title bar (from the next start)",
+        )
+        .on_hover_text("In the theme's colours: WSLg draws window frames in light colours only");
+    }
 }
 
 fn prefs_colors(ui: &mut Ui, p: &mut Prefs) {

@@ -220,6 +220,9 @@ pub struct Prefs {
     pub main_font_size: f32,
     pub text_font_size: f32,
     pub ui_font_size: f32,
+    /// Under WSLg, gitk-rs draws the window's title bar (WSLg's ignores the
+    /// theme). Read when gitk-rs starts.
+    pub own_title_bar: bool,
     // Remembered state of the diff toolbar
     pub diff_context: u32,
     pub ignore_space: bool,
@@ -248,6 +251,7 @@ impl Default for Prefs {
             main_font_size: 13.0,
             text_font_size: 13.0,
             ui_font_size: 13.0,
+            own_title_bar: true,
             diff_context: 3,
             ignore_space: false,
         }

@@ -78,6 +78,13 @@ fn main() -> ExitCode {
         .with_min_inner_size([500.0, 400.0]);
     // Without an X11 desktop to place the window on, eframe restores what
     // it can (the size on Wayland, also the position on Windows and macOS).
+    // Under WSLg, gitk-rs draws the title bar: see `ui::title_bar`.
+    let own_title_bar = ui::title_bar::available()
+        && placement::stored::<settings::Prefs>(APP_ID, settings::Prefs::STORAGE_KEY)
+            .is_none_or(|p| p.own_title_bar);
+    if own_title_bar {
+        viewport = viewport.with_decorations(false);
+    }
     let mut persist_window = true;
     let mut desktop = placement::Desktop::default();
     let mut placement = None;
@@ -99,7 +106,10 @@ fn main() -> ExitCode {
         persist_window = false;
         placement::forget_eframe_window(APP_ID);
     }
-    let tracker = placement::Tracker::new(saved, desktop.monitors, placement.as_ref());
+    let mut tracker = placement::Tracker::new(saved, desktop.monitors, placement.as_ref());
+    if own_title_bar {
+        tracker.set_undecorated();
+    }
 
     let options = eframe::NativeOptions {
         viewport,

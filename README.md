@@ -128,10 +128,19 @@ libX11/libxkbcommon (X11) or libwayland (Wayland), plus an OpenGL driver
 window's title bar to the application. There, gitk-rs draws an Adwaita-style
 one (winit's `wayland-csd-adwaita` feature).
 
-Under WSLg, gitk-rs uses X11 even when Wayland is available. This makes
-Windows draw the window frame natively, as it does for the Tcl/Tk gitk. WSLg
-leaves a stale shadow behind when a window that draws its own frame is
-maximized. Set `GITK_RS_BACKEND=x11` or `wayland` to choose explicitly.
+Under WSLg, gitk-rs uses X11 even when Wayland is available: WSLg leaves a
+stale shadow behind when a Wayland window that draws its own frame is
+maximized, and only X11 windows can be placed on a chosen monitor. Set
+`GITK_RS_BACKEND=x11` or `wayland` to choose explicitly.
+
+WSLg's window manager draws the frames of X11 windows in light colours only,
+whatever the window's theme. So under WSLg, gitk-rs draws its own title bar,
+as VS Code does: the menu bar shows the window's title and buttons, moves the
+window when dragged and maximizes it when double-clicked, and the window's
+edges resize it. The preference "Draw the title bar" turns this off (from the
+next start). Elsewhere, the window frame follows the theme where the
+platform allows it (Windows, Wayland, X11 window managers that honour
+`_GTK_THEME_VARIANT`).
 
 Under WSLg, X11 does not know where Windows' windows are. With several
 monitors, gitk-rs therefore asks Windows (through `powershell.exe`) which
@@ -218,7 +227,7 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 | `src/placement/` | Window placement: monitors and the focused window (X11, WSLg), saved geometry and pane layout |
 | `src/app.rs` | Application state, background jobs and all actions |
 | `src/app/staging.rs` | The staging view's state and actions |
-| `src/ui/` | egui rendering: commit list, toolbars, details view, file list, staging view, menus, keys, dialogs |
+| `src/ui/` | egui rendering: commit list, toolbars, details view, file list, staging view, menus, the WSLg title bar, keys, dialogs |
 | `packaging/` | Debian packaging: build image, copyright file, man page |
 
 Background work (log loading, diffs, near tags, git find, git commands) runs on
