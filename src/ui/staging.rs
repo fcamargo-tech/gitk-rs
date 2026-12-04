@@ -294,6 +294,15 @@ pub enum HunkAction {
     Discard(usize),
 }
 
+/// What the pointer did with a hunk's buttons.
+#[derive(Debug, Default)]
+pub struct HunkButtons {
+    pub action: Option<HunkAction>,
+    /// The pointer is over one of them (so the diff's text cursor is not
+    /// shown).
+    pub hovered: bool,
+}
+
 /// The buttons on a hunk's `@@` line, at the right edge of the view.
 pub fn hunk_buttons(
     app: &GitkApp,
@@ -302,13 +311,16 @@ pub fn hunk_buttons(
     right: f32,
     y: f32,
     row_h: f32,
-) -> Option<HunkAction> {
+) -> HunkButtons {
     let Some(PatchRow::Hunk(h)) = app.patch_row(row) else {
-        return None;
+        return HunkButtons::default();
     };
-    let side = app.stage.file.as_ref()?.0;
+    let Some((side, _)) = app.stage.file.as_ref() else {
+        return HunkButtons::default();
+    };
     let enabled = !app.stage.busy;
     let mut action = None;
+    let mut hovered = false;
     let mut x = right;
     let mut button = |ui: &mut Ui, label: &str, tip: &str, act: HunkAction| {
         let font = egui::TextStyle::Small.resolve(ui.style());
@@ -319,9 +331,13 @@ pub fn hunk_buttons(
             + 12.0;
         x -= w + 4.0;
         let rect = egui::Rect::from_min_size(egui::pos2(x, y + 1.0), vec2(w, row_h - 2.0));
-        let resp = ui
+        let mut resp = ui
             .put(rect, Button::new(RichText::new(label).small()))
             .on_hover_text(tip);
+        hovered |= resp.hovered();
+        if enabled {
+            resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+        }
         if enabled && resp.clicked() {
             action = Some(act);
         }
@@ -348,7 +364,7 @@ pub fn hunk_buttons(
             HunkAction::Toggle(h),
         ),
     }
-    action
+    HunkButtons { action, hovered }
 }
 
 pub fn run_hunk_action(app: &mut GitkApp, action: HunkAction) {

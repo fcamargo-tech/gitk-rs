@@ -428,12 +428,15 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
 
         // The staging view's hunk buttons, at the right edge of the view.
         let mut hunk_action = None;
+        let mut over_button = false;
         if app.stage.active && app.stage.has_hunks() {
             let right = content.left() + viewport.max.x - 4.0;
             for (row, ..) in &views {
                 let y = content.top() + *row as f32 * row_h;
-                if let Some(a) = super::staging::hunk_buttons(app, ui, *row, right, y, row_h) {
-                    hunk_action = Some(a);
+                let buttons = super::staging::hunk_buttons(app, ui, *row, right, y, row_h);
+                over_button |= buttons.hovered;
+                if buttons.action.is_some() {
+                    hunk_action = buttons.action;
                 }
             }
         }
@@ -465,7 +468,9 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
 
         let mut click = None;
         if n > 0 {
-            if let Some(p) = response.hover_pos()
+            // (Over a hunk button, the button's cursor.)
+            if over_button {
+            } else if let Some(p) = response.hover_pos()
                 && link_at(p).is_some()
             {
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
