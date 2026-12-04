@@ -3,6 +3,7 @@
 use eframe::egui::{self, Button, Ui};
 
 use crate::app::GitkApp;
+use crate::settings::Theme;
 use crate::ui::dialogs::{PrefsDialog, RefsDialog, ViewEditor};
 
 /// The platform's name for the command modifier in shortcut hints.
@@ -33,8 +34,8 @@ fn radio_item(ui: &mut Ui, selected: bool, label: &str) -> bool {
 
 pub fn show(app: &mut GitkApp, ui: &mut Ui) {
     egui::MenuBar::new()
-        .style(super::menu_bar_style)
-        .config(egui::menu::MenuConfig::new().style(super::menu_style))
+        .style(super::theme::menu_bar_style)
+        .config(egui::menu::MenuConfig::new().style(super::theme::menu_style))
         .ui(ui, |ui| {
             ui.menu_button("File", |ui| {
                 if item(ui, "Update", "F5") {
@@ -95,6 +96,14 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
                 if let Some(i) = chosen {
                     app.switch_view(i);
                 }
+                ui.separator();
+                ui.menu_button("Theme", |ui| {
+                    for (theme, label) in [(Theme::Light, "Light"), (Theme::Dark, "Dark")] {
+                        if radio_item(ui, app.prefs.theme == theme, label) {
+                            app.prefs.set_theme(theme);
+                        }
+                    }
+                });
             });
             ui.menu_button("Help", |ui| {
                 if item(ui, "About gitk", "") {

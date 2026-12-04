@@ -101,55 +101,58 @@ impl Colors {
         }
     }
 
-    /// A dark palette in the same spirit.
+    /// A dark palette modelled on VS Code's default theme, Dark Modern: its
+    /// editor and side bar greys, list selection, find highlights and diff
+    /// backgrounds, with the graph in the colours of VS Code's source control
+    /// graph.
     #[must_use]
     pub fn dark() -> Self {
         let rgb = Color32::from_rgb;
         Self {
-            ui: rgb(0x2b, 0x2b, 0x2b),
-            bg: rgb(0x1e, 0x1e, 0x1e),
-            fg: rgb(0xdd, 0xdd, 0xdd),
-            diff_old: rgb(0xff, 0x7b, 0x72),
-            diff_old_bg: rgb(0x3c, 0x1f, 0x1f),
-            diff_new: rgb(0x7e, 0xe7, 0x87),
-            diff_new_bg: rgb(0x1a, 0x36, 0x22),
-            hunk: rgb(0x79, 0xc0, 0xff),
-            mark_bg: rgb(0x33, 0x33, 0x66),
-            select_bg: rgb(0x44, 0x4b, 0x5a),
-            found_bg: rgb(0x80, 0x70, 0x00),
-            current_hit_bg: rgb(0xb0, 0x60, 0x00),
-            file_sep_bg: rgb(0x50, 0x50, 0x50),
-            file_sep_fg: rgb(0xf0, 0xf0, 0xf0),
-            link: rgb(0x6c, 0xb6, 0xff),
-            head_bg: rgb(0x2e, 0xa0, 0x43),
-            remote_bg: rgb(0xb0, 0x7a, 0x3a),
-            tag_bg: rgb(0xc9, 0xb1, 0x1e),
-            other_ref_bg: rgb(0x6a, 0x6a, 0xa8),
-            ref_fg: Color32::BLACK,
-            node: rgb(0x58, 0xa6, 0xff),
-            node_outline: rgb(0xdd, 0xdd, 0xdd),
-            main_head_node: rgb(0xff, 0xff, 0x00),
-            worktree_node: rgb(0xff, 0x44, 0x44),
-            index_node: rgb(0x00, 0xe0, 0x00),
-            boundary_node: rgb(0x80, 0x80, 0x80),
+            ui: rgb(0x18, 0x18, 0x18),
+            bg: rgb(0x1f, 0x1f, 0x1f),
+            fg: rgb(0xcc, 0xcc, 0xcc),
+            diff_old: rgb(0xf4, 0x87, 0x71),
+            diff_old_bg: rgb(0x4b, 0x1d, 0x1d),
+            diff_new: rgb(0x89, 0xd1, 0x85),
+            diff_new_bg: rgb(0x2a, 0x3d, 0x26),
+            hunk: rgb(0x56, 0x9c, 0xd6),
+            mark_bg: rgb(0x37, 0x37, 0x3d),
+            select_bg: rgb(0x04, 0x39, 0x5e),
+            found_bg: rgb(0x62, 0x33, 0x15),
+            current_hit_bg: rgb(0x9e, 0x6a, 0x03),
+            file_sep_bg: rgb(0x2d, 0x2d, 0x30),
+            file_sep_fg: rgb(0xe7, 0xe7, 0xe7),
+            link: rgb(0x4d, 0xaa, 0xfc),
+            head_bg: rgb(0x73, 0xc9, 0x91),
+            remote_bg: rgb(0xce, 0x91, 0x78),
+            tag_bg: rgb(0xdc, 0xdc, 0xaa),
+            other_ref_bg: rgb(0x9c, 0xdc, 0xfe),
+            ref_fg: rgb(0x1f, 0x1f, 0x1f),
+            node: rgb(0x37, 0x94, 0xff),
+            node_outline: rgb(0x1f, 0x1f, 0x1f),
+            main_head_node: rgb(0xff, 0xcc, 0x00),
+            worktree_node: rgb(0xf1, 0x4c, 0x4c),
+            index_node: rgb(0x23, 0xd1, 0x8b),
+            boundary_node: rgb(0x6e, 0x76, 0x81),
             lanes: vec![
-                rgb(0x3f, 0xd0, 0x5a),
-                rgb(0xff, 0x5c, 0x5c),
-                rgb(0x58, 0xa6, 0xff),
-                rgb(0xe0, 0x6c, 0xe0),
-                rgb(0xa0, 0xa0, 0xa0),
-                rgb(0xd0, 0x8a, 0x50),
-                rgb(0xff, 0xb3, 0x40),
+                rgb(0x37, 0x94, 0xff),
+                rgb(0xff, 0xb0, 0x00),
+                rgb(0xdc, 0x26, 0x7f),
+                rgb(0x40, 0xb0, 0xa6),
+                rgb(0xb6, 0x6d, 0xff),
+                rgb(0xce, 0x91, 0x78),
+                rgb(0x9d, 0x9d, 0x9d),
             ],
             merge: vec![
-                rgb(0xff, 0x6b, 0x6b),
-                rgb(0x6b, 0xb5, 0xff),
-                rgb(0x5b, 0xe0, 0x5b),
-                rgb(0xc0, 0x80, 0xff),
-                rgb(0xd0, 0x8a, 0x50),
-                rgb(0x40, 0xd0, 0xd0),
-                rgb(0xff, 0x70, 0xff),
-                rgb(0xc0, 0xc0, 0x40),
+                rgb(0xf1, 0x4c, 0x4c),
+                rgb(0x3b, 0x8e, 0xea),
+                rgb(0x23, 0xd1, 0x8b),
+                rgb(0xd6, 0x70, 0xd6),
+                rgb(0xce, 0x91, 0x78),
+                rgb(0x29, 0xb8, 0xdb),
+                rgb(0xf5, 0xf5, 0x43),
+                rgb(0xb5, 0xce, 0xa8),
             ],
         }
     }
@@ -245,6 +248,14 @@ impl Default for Prefs {
 }
 
 impl Prefs {
+    /// Switches to `theme` and its default colours.
+    pub fn set_theme(&mut self, theme: Theme) {
+        if self.theme != theme {
+            self.theme = theme;
+            self.colors = Colors::for_theme(theme);
+        }
+    }
+
     /// Key under which the preferences are stored.
     pub const STORAGE_KEY: &'static str = "gitk-rs/prefs";
 
@@ -260,6 +271,14 @@ impl Prefs {
         self.autosel_len = self.autosel_len.clamp(1, 64);
         if self.colors.lanes.is_empty() {
             self.colors.lanes = Colors::for_theme(self.theme).lanes;
+        }
+        // gitk-rs 0.2 had a plainer dark palette (interface #2b2b2b on
+        // #1e1e1e); move its users to the current one.
+        if self.theme == Theme::Dark
+            && self.colors.ui == Color32::from_rgb(0x2b, 0x2b, 0x2b)
+            && self.colors.bg == Color32::from_rgb(0x1e, 0x1e, 0x1e)
+        {
+            self.colors = Colors::dark();
         }
         if self.date_format.trim().is_empty() {
             self.date_format = Self::default().date_format;
@@ -294,6 +313,22 @@ mod tests {
         // 2009-02-13 23:31:30 UTC
         let s = format_date("%Y-%m-%d %H:%M:%S %z", 1_234_567_890, 3600);
         assert_eq!(s, "2009-02-14 00:31:30 +0100");
+    }
+
+    #[test]
+    fn old_dark_palette_is_replaced() {
+        let mut prefs = Prefs {
+            theme: Theme::Dark,
+            ..Prefs::default()
+        };
+        prefs.colors.ui = Color32::from_rgb(0x2b, 0x2b, 0x2b);
+        prefs.colors.bg = Color32::from_rgb(0x1e, 0x1e, 0x1e);
+        prefs.sanitize();
+        assert_eq!(prefs.colors, Colors::dark());
+
+        let mut light = Prefs::default();
+        light.sanitize();
+        assert_eq!(light.colors, Colors::light());
     }
 
     #[test]

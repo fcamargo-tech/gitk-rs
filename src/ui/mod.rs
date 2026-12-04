@@ -20,6 +20,7 @@ pub mod dialogs;
 pub mod files;
 pub mod keys;
 pub mod menu;
+pub mod theme;
 pub mod toolbar;
 
 use std::hash::{Hash as _, Hasher as _};
@@ -125,7 +126,7 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
     app.prefs.text_font_size.to_bits().hash(&mut h);
     (app.prefs.theme as u8).hash(&mut h);
     let c = &app.prefs.colors;
-    for col in [c.ui, c.bg, c.fg, c.select_bg] {
+    for col in [c.ui, c.bg, c.fg, c.select_bg, c.link] {
         col.to_array().hash(&mut h);
     }
     let key = h.finish();
@@ -141,7 +142,7 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
     ctx.set_theme(theme);
     let ui_size = app.prefs.ui_font_size;
     let text_size = app.prefs.text_font_size;
-    let colors = app.prefs.colors.clone();
+    let visuals = theme::visuals(app.prefs.theme, &app.prefs.colors);
     ctx.all_styles_mut(|style| {
         style.text_styles = [
             (TextStyle::Small, FontId::proportional(ui_size * 0.85)),
@@ -154,63 +155,22 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
         style.spacing.item_spacing = egui::vec2(6.0, 4.0);
         style.spacing.button_padding = egui::vec2(6.0, 2.0);
     });
-    ctx.style_mut_of(egui_theme, |style| {
-        let v = &mut style.visuals;
-        v.panel_fill = colors.ui;
-        v.window_fill = colors.ui;
-        v.extreme_bg_color = colors.bg;
-        v.text_edit_bg_color = Some(colors.bg);
-        v.override_text_color = None;
-        v.faint_bg_color = colors.select_bg;
-    });
+    ctx.style_mut_of(egui_theme, |style| style.visuals = visuals);
 }
 
-/// Background of the highlighted entry in menus and drop-down lists (white
-/// text), the accent colour of Windows and VS Code.
-const MENU_HIGHLIGHT: Color32 = Color32::from_rgb(0x00, 0x78, 0xd4);
-
-/// The style of menus, context menus and drop-down lists: egui's menu style
-/// with a clearly visible highlighted entry. egui's own hover colour is a
-/// light grey, almost the same as gitk's grey menus.
-pub fn menu_style(style: &mut egui::Style) {
-    egui::menu::menu_style(style);
-    let w = &mut style.visuals.widgets;
-    for v in [&mut w.hovered, &mut w.active, &mut w.open] {
-        v.weak_bg_fill = MENU_HIGHLIGHT;
-        v.bg_fill = MENU_HIGHLIGHT;
-        v.fg_stroke.color = Color32::WHITE;
-    }
-}
-
-/// The style of the menu bar's own buttons (File, Edit...): a subtle
-/// highlight under the pointer and while their menu is open.
-fn menu_bar_style(style: &mut egui::Style) {
-    egui::menu::menu_style(style);
-    let fill = if style.visuals.dark_mode {
-        Color32::from_rgb(0x2e, 0x30, 0x31)
-    } else {
-        Color32::from_gray(0xc4)
-    };
-    let w = &mut style.visuals.widgets;
-    for v in [&mut w.hovered, &mut w.active, &mut w.open] {
-        v.weak_bg_fill = fill;
-        v.bg_fill = fill;
-    }
-}
-
-/// Shows a context menu (in [`menu_style`]) when `response` is
+/// Shows a context menu (in [`theme::menu_style`]) when `response` is
 /// secondary-clicked.
 pub fn context_menu(response: &egui::Response, add_contents: impl FnOnce(&mut egui::Ui)) {
     egui::Popup::context_menu(response)
-        .style(menu_style)
+        .style(theme::menu_style)
         .show(add_contents);
 }
 
-/// A drop-down list whose popup is in [`menu_style`].
+/// A drop-down list whose popup is in [`theme::menu_style`].
 pub fn combo_box<'a>(id_salt: &str, selected_text: &'a str) -> egui::ComboBox<'a> {
     egui::ComboBox::from_id_salt(id_salt)
         .selected_text(selected_text)
-        .popup_style(menu_style.into())
+        .popup_style(theme::menu_style.into())
 }
 
 /// Paints a full-width background so a pane matches gitk's white canvases.

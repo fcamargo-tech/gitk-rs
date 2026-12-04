@@ -64,8 +64,9 @@ Set `RUST_LOG=debug` for diagnostic logging.
   arguments, paths, argscmd). Views marked "Remember this view" are saved.
 - **Preferences**: graph width limits, local changes, remote refs, auto-copy,
   tab stop, near tags, diff limiting, external diff tool, web browser, date
-  format, a light and a dark theme, the interface, diff, highlight, label and
-  graph-line colours, and font sizes.
+  format, the theme, the interface, diff, highlight, label and graph-line
+  colours, and font sizes. The light theme is gitk's; the dark one follows
+  VS Code's default theme, Dark Modern. View → Theme switches between them.
 - **Key bindings**: all of gitk's (Help → Key bindings), for example
   `p/n`, `j/k`, `z/x`, `b/f`, `Space`, `/`, `Ctrl-F`, `Ctrl-S`, `F5`, `F4`.
 

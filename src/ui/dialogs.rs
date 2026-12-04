@@ -386,12 +386,10 @@ fn prefs_general(ui: &mut Ui, p: &mut Prefs) {
     ui.label(RichText::new("General options").strong());
     ui.horizontal(|ui| {
         ui.label("Theme:");
-        let before = p.theme;
-        ui.radio_value(&mut p.theme, Theme::Light, "Light");
-        ui.radio_value(&mut p.theme, Theme::Dark, "Dark");
-        if before != p.theme {
-            p.colors = Colors::for_theme(p.theme);
-        }
+        let mut theme = p.theme;
+        ui.radio_value(&mut theme, Theme::Light, "Light");
+        ui.radio_value(&mut theme, Theme::Dark, "Dark");
+        p.set_theme(theme);
     });
 }
 

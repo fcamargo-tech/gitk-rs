@@ -511,7 +511,7 @@ fn paint_labels(
     let yb = y + row_h - 1.0;
     let mid = f32::midpoint(yt, yb);
     let delta = ((row_h - 2.0) / 2.0).floor();
-    let outline = Stroke::new(1.0, Color32::BLACK);
+    let outline = Stroke::new(1.0, colors.node_outline);
 
     let tags: Vec<&&RefLabel> = labels.iter().filter(|l| l.kind == RefKind::Tag).collect();
     let mut entries: Vec<(String, RefKind, Option<LabelHit>)> = Vec::new();
