@@ -448,6 +448,40 @@ pub fn load(app_id: &str) -> Option<WindowState> {
     Some(state)
 }
 
+/// eframe's own record of the window, which it restores even when it does not
+/// save it (`persist_window: false`), overriding the position and size asked
+/// for. gitk-rs 0.2 and earlier saved it.
+const EFRAME_WINDOW_KEY: &str = "window";
+
+/// Removes eframe's record of the window from its storage file, before eframe
+/// opens it, when gitk-rs places the window itself.
+pub fn forget_eframe_window(app_id: &str) {
+    let Some(path) = eframe::storage_dir(app_id).map(|d| d.join("app.ron")) else {
+        return;
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return;
+    };
+    let Some(text) = without_eframe_window(&text) else {
+        return;
+    };
+    log::debug!("forgetting eframe's saved window geometry");
+    // Replaced in one step, so that the file is never seen half written.
+    let tmp = path.with_extension("ron.tmp");
+    let written = std::fs::write(&tmp, text).and_then(|()| std::fs::rename(&tmp, &path));
+    if let Err(e) = written {
+        log::warn!("cannot update {}: {e}", path.display());
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+/// eframe's storage file without its record of the window, if it has one.
+fn without_eframe_window(text: &str) -> Option<String> {
+    let mut entries: std::collections::HashMap<String, String> = ron::from_str(text).ok()?;
+    entries.remove(EFRAME_WINDOW_KEY)?;
+    ron::ser::to_string_pretty(&entries, ron::ser::PrettyConfig::default()).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -675,5 +709,21 @@ mod tests {
         assert!((s.upper - 0.45).abs() < f32::EPSILON);
         assert!((s.files - 0.9).abs() < f32::EPSILON);
         assert!((s.scale - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn forgets_eframes_window_record() {
+        let text = r#"{
+    "window": "(normal_geometry:(outer_position_pixels:Some((x:59.0,y:-24.0))))",
+    "gitk-rs/window": "(pos:Some((2178,64)))",
+    "egui": "()",
+}"#;
+        let kept = without_eframe_window(text).expect("has a window record");
+        let entries: std::collections::HashMap<String, String> = ron::from_str(&kept).unwrap();
+        let mut keys: Vec<_> = entries.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["egui", "gitk-rs/window"]);
+        assert_eq!(entries["gitk-rs/window"], "(pos:Some((2178,64)))");
+        assert_eq!(without_eframe_window(&kept), None, "nothing to remove");
     }
 }

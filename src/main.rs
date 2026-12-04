@@ -97,6 +97,7 @@ fn main() -> ExitCode {
         }
         placement = Some(p);
         persist_window = false;
+        placement::forget_eframe_window(APP_ID);
     }
     let tracker = placement::Tracker::new(saved, desktop.monitors, placement.as_ref());
 
