@@ -232,6 +232,11 @@ impl eframe::App for GitkApp {
         if self.window.undecorated {
             title_bar::window_edges(&ctx, ui.visuals().dark_mode);
         }
+        // The window shows once this first frame is painted.
+        #[cfg(unix)]
+        if std::mem::take(&mut self.report_ready) {
+            crate::detach::report_ready();
+        }
     }
 
     /// The interface colour, under the panes (around them when gitk-rs

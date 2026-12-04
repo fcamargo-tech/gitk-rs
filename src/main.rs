@@ -5,6 +5,8 @@ mod app;
 #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
 mod backend;
 mod cli;
+#[cfg(unix)]
+mod detach;
 mod details;
 mod find;
 mod git;
@@ -45,6 +47,16 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // Like other graphical programs, gitk-rs leaves the terminal free.
+    #[cfg(unix)]
+    if !cli.foreground {
+        let mut env = Vec::new();
+        #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+        env.extend(backend::software_gl_env());
+        if let Some(code) = detach::start(&env) {
+            return code;
+        }
+    }
     #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
     backend::prefer_software_gl();
     // Where the window goes. Under WSLg this asks Windows, which takes a

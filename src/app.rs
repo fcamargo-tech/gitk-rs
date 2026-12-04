@@ -289,6 +289,9 @@ pub struct GitkApp {
     pub window: Tracker,
     temp_dir: Option<PathBuf>,
     patch_num: u32,
+    /// Running in the background: report when the window is up
+    /// ([`Cli::report_ready`]).
+    pub report_ready: bool,
 }
 
 impl std::fmt::Debug for GitkApp {
@@ -388,6 +391,7 @@ impl GitkApp {
             window,
             temp_dir: None,
             patch_num: 0,
+            report_ready: cli.report_ready,
         };
         app.start_load();
         app

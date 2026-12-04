@@ -31,8 +31,12 @@ gitk-rs [<options>] [<revision range>] [--] [<path>...]
 
 Options go to `git log` (`--all`, `--since=2.weeks`, `--author=…`, `-n 100`,
 `v1.0..v2.0`, `--merge`, `--bisect`, …). gitk-rs itself also understands
-`--argscmd=<cmd>`, `--select-commit=<ref>`, `-h/--help` and `-V/--version`.
-Set `RUST_LOG=debug` for diagnostic logging.
+`--argscmd=<cmd>`, `--select-commit=<ref>`, `--foreground`, `-h/--help` and
+`-V/--version`. Set `RUST_LOG=debug` for diagnostic logging.
+
+Started from a terminal, gitk-rs gives the prompt back once its window is up
+(or, if it cannot start, after its error, with a non-zero exit status), so no
+`&` is needed. `--foreground` keeps it attached until the window is closed.
 
 ## Features
 

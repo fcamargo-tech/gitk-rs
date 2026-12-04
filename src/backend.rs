@@ -99,6 +99,20 @@ pub fn wants_software_gl(
     wslg && always_software.is_none() && gallium_driver.is_none()
 }
 
+/// The environment variable that selects Mesa's software renderer, when
+/// [`wants_software_gl`] here.
+#[must_use]
+pub fn software_gl_env() -> Option<(&'static str, &'static str)> {
+    let always_software = std::env::var_os(SOFTWARE_GL_VAR);
+    let gallium_driver = std::env::var_os(GALLIUM_DRIVER_VAR);
+    wants_software_gl(
+        is_wslg(),
+        always_software.as_deref(),
+        gallium_driver.as_deref(),
+    )
+    .then_some((SOFTWARE_GL_VAR, "1"))
+}
+
 /// Under WSLg, restarts gitk-rs with `LIBGL_ALWAYS_SOFTWARE=1`, so that Mesa
 /// uses its software renderer. (Setting the variable in this process would
 /// need `unsafe`.) `LIBGL_ALWAYS_SOFTWARE=0` keeps the GPU. Returns when no
@@ -106,15 +120,9 @@ pub fn wants_software_gl(
 pub fn prefer_software_gl() {
     use std::os::unix::process::CommandExt as _;
 
-    let always_software = std::env::var_os(SOFTWARE_GL_VAR);
-    let gallium_driver = std::env::var_os(GALLIUM_DRIVER_VAR);
-    if !wants_software_gl(
-        is_wslg(),
-        always_software.as_deref(),
-        gallium_driver.as_deref(),
-    ) {
+    let Some((var, value)) = software_gl_env() else {
         return;
-    }
+    };
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
         Err(e) => {
@@ -128,7 +136,7 @@ pub fn prefer_software_gl() {
     if let Some(arg0) = args.next() {
         command.arg0(arg0);
     }
-    let error = command.args(args).env(SOFTWARE_GL_VAR, "1").exec();
+    let error = command.args(args).env(var, value).exec();
     log::warn!("cannot restart with {SOFTWARE_GL_VAR}=1: {error}");
 }
 
