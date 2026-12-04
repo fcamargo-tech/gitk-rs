@@ -17,11 +17,19 @@ Options are passed to `git log` (e.g. --all, --since=2.weeks, --author=NAME,
                           output (one argument per line) is added to the
                           `git log` arguments.
   --select-commit=<ref>   Select the given commit after loading.
+  --foreground            Stay attached to the terminal until the window
+                          is closed (by default gitk-rs returns to the
+                          shell once its window is up).
   -h, --help              Show this help.
   -V, --version           Show the version.
 
 Environment: RUST_LOG=debug enables diagnostic logging.
 ";
+
+/// The argument with which gitk-rs starts itself to run in the background:
+/// the copy runs in the foreground, and reports on its standard input when
+/// its window is up (see `crate::detach`). Not for users.
+pub const READY_ARG: &str = "--report-ready-on-stdin";
 
 /// Parsed command line.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -32,6 +40,11 @@ pub struct Cli {
     pub paths: Vec<String>,
     pub select_commit: Option<String>,
     pub args_cmd: Option<String>,
+    /// Run attached to the terminal (`--foreground`), not in the background.
+    pub foreground: bool,
+    /// Started by gitk-rs to run in the background ([`READY_ARG`]): report
+    /// when the window is up.
+    pub report_ready: bool,
 }
 
 /// What `main` should do.
@@ -53,6 +66,11 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Action, String> {
             "--" => {
                 cli.paths.extend(args.by_ref());
                 break;
+            }
+            "--foreground" => cli.foreground = true,
+            READY_ARG => {
+                cli.foreground = true;
+                cli.report_ready = true;
             }
             "--argscmd" | "--select-commit" => {
                 return Err(format!("{arg} requires a value: use {arg}=<value>"));
@@ -131,6 +149,21 @@ mod tests {
         assert_eq!(cli.args, ["--all", "v1..v2"]);
         assert_eq!(cli.paths, ["src", "-x"]);
         assert_eq!(cli.select_commit.as_deref(), Some("HEAD~2"));
+        assert!(!cli.foreground, "runs in the background by default");
+    }
+
+    #[test]
+    fn foreground_options() {
+        let Action::Run(cli) = run(&["--foreground", "--all"]) else {
+            panic!("expected Run");
+        };
+        assert!(cli.foreground && !cli.report_ready);
+        assert_eq!(cli.args, ["--all"]);
+        let Action::Run(cli) = run(&[READY_ARG, "--", "--foreground"]) else {
+            panic!("expected Run");
+        };
+        assert!(cli.foreground && cli.report_ready);
+        assert_eq!(cli.paths, ["--foreground"], "a path after --");
     }
 
     #[test]

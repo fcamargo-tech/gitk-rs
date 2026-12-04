@@ -58,7 +58,7 @@ case "${1:-shell}" in
         # Mount the repository to browse (defaults to the current directory).
         args+=(-v "$REPO:/repo" -w /repo)
         exec docker run -it "${args[@]}" "$IMAGE" \
-            bash -c 'cargo build --release --manifest-path /work/Cargo.toml && exec /work/target/release/gitk-rs "$@"' \
+            bash -c 'cargo build --release --manifest-path /work/Cargo.toml && exec /work/target/release/gitk-rs --foreground "$@"' \
             gitk-rs "$@"
         ;;
     *)

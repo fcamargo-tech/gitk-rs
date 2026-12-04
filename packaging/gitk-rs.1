@@ -14,6 +14,12 @@ It reimplements the Tcl/Tk
 with the same window layout, menus, dialogs and key bindings
 (see \fBHelp \(-> Key bindings\fR).
 .PP
+Like other graphical programs, it does not hold up the terminal it is
+started from: the shell prompt comes back once the window is up (or with
+the exit status of a failed start), unless
+.B \-\-foreground
+is given.
+.PP
 Selecting the local changes rows (or \fBFile \(-> Stage and commit\fR)
 shows the staging view, as in \fBgit gui\fR: the unstaged and staged files,
 the diff with buttons to stage, unstage or discard hunks and selected lines,
@@ -55,6 +61,10 @@ arguments.
 .TP
 .BI \-\-select\-commit= ref
 Select the given commit after loading instead of HEAD.
+.TP
+.B \-\-foreground
+Stay attached to the terminal until the window is closed, instead of
+returning to the shell once the window is up.
 .TP
 .BR \-h ", " \-\-help
 Show a usage summary.

@@ -31,8 +31,12 @@ gitk-rs [<options>] [<revision range>] [--] [<path>...]
 
 Options go to `git log` (`--all`, `--since=2.weeks`, `--author=…`, `-n 100`,
 `v1.0..v2.0`, `--merge`, `--bisect`, …). gitk-rs itself also understands
-`--argscmd=<cmd>`, `--select-commit=<ref>`, `-h/--help` and `-V/--version`.
-Set `RUST_LOG=debug` for diagnostic logging.
+`--argscmd=<cmd>`, `--select-commit=<ref>`, `--foreground`, `-h/--help` and
+`-V/--version`. Set `RUST_LOG=debug` for diagnostic logging.
+
+Started from a terminal, gitk-rs gives the prompt back once its window is up
+(or, if it cannot start, after its error, with a non-zero exit status), so no
+`&` is needed. `--foreground` keeps it attached until the window is closed.
 
 ## Features
 
@@ -137,11 +141,13 @@ WSLg's window manager draws the frames of X11 windows in light colours only,
 whatever the window's theme. So under WSLg, gitk-rs draws its own title bar,
 as VS Code does: the menu bar shows the window's title and buttons, moves the
 window when dragged and maximizes it when double-clicked, and the window's
-edges resize it. The preference "Draw the title bar" turns this off (from the
-next start); `GITK_RS_TITLE_BAR=own` or `system` forces the choice, on any
-platform. Elsewhere, the window frame follows the theme where the
-platform allows it (Windows, Wayland, X11 window managers that honour
-`_GTK_THEME_VARIANT`).
+edges resize it. So does a clear band just outside them, on which gitk-rs
+draws the window's shadow instead of WSLg's (which takes no presses, though
+the resize cursor stays over it). The preference "Draw the title bar" turns
+this off (from the next start); `GITK_RS_TITLE_BAR=own` or `system` forces
+the choice, on any platform. Elsewhere, the window frame follows the theme
+where the platform allows it (Windows, Wayland, X11 window managers that
+honour `_GTK_THEME_VARIANT`).
 
 Under WSLg, X11 does not know where Windows' windows are. With several
 monitors, gitk-rs therefore asks Windows (through `powershell.exe`) which

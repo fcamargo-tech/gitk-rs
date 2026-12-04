@@ -162,6 +162,11 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
         .into();
         style.spacing.item_spacing = egui::vec2(6.0, 4.0);
         style.spacing.button_padding = egui::vec2(6.0, 2.0);
+        // No animations, as in gitk. Each animation frame redraws the whole
+        // window (and under WSLg sends it to Windows): fading scroll bars
+        // alone took a dozen or more frames whenever the pointer entered
+        // the window or its size changed, which made resizing stutter.
+        style.animation_time = 0.0;
     });
     ctx.style_mut_of(egui_theme, |style| style.visuals = visuals);
 }
@@ -211,6 +216,20 @@ impl eframe::App for GitkApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         self.window.observe_window(&viewport, pixels_per_point);
+        if self.window.minimize_on_close && viewport.close_requested() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
+        // egui's root `Ui` covers the rim too.
+        let mut inside_rim;
+        let ui = if self.window.rim {
+            title_bar::paint_window(ui);
+            let window = ctx.content_rect();
+            inside_rim = ui.new_child(egui::UiBuilder::new().max_rect(window));
+            inside_rim.set_clip_rect(window);
+            &mut inside_rim
+        } else {
+            ui
+        };
         let total = ui.available_rect_before_wrap();
         // The panes keep their share of the window when its size changes.
         let forced = self.window.pane_sizes(total.size());
@@ -232,12 +251,28 @@ impl eframe::App for GitkApp {
         if self.window.undecorated {
             title_bar::window_edges(&ctx, ui.visuals().dark_mode);
         }
+        // The window shows once this first frame is painted.
+        #[cfg(unix)]
+        if std::mem::take(&mut self.report_ready) {
+            crate::detach::report_ready();
+        }
     }
 
     /// The interface colour, under the panes (around them when gitk-rs
-    /// draws the title bar). eframe's default is nearly black.
+    /// draws the title bar), or the rim's, the window's being painted on it.
+    /// eframe's default is nearly black.
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
-        visuals.panel_fill.to_normalized_gamma_f32()
+        if self.window.rim {
+            title_bar::RIM_FILL
+        } else {
+            visuals.panel_fill.to_normalized_gamma_f32()
+        }
+    }
+
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        if self.window.rim {
+            title_bar::exclude_rim(raw_input);
+        }
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
