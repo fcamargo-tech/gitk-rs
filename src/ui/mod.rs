@@ -162,6 +162,11 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
         .into();
         style.spacing.item_spacing = egui::vec2(6.0, 4.0);
         style.spacing.button_padding = egui::vec2(6.0, 2.0);
+        // No animations, as in gitk. Each animation frame redraws the whole
+        // window (and under WSLg sends it to Windows): fading scroll bars
+        // alone took a dozen or more frames whenever the pointer entered
+        // the window or its size changed, which made resizing stutter.
+        style.animation_time = 0.0;
     });
     ctx.style_mut_of(egui_theme, |style| style.visuals = visuals);
 }
