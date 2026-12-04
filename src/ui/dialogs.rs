@@ -608,6 +608,9 @@ fn section(ui: &mut Ui, title: &str) {
 // --------------------------------------------------------------------------
 // Help
 
+/// People who contributed to gitk-rs, listed in the About dialog.
+const CONTRIBUTORS: &[&str] = &["Claudinho 55"];
+
 fn about_dialog(app: &mut GitkApp, ctx: &Context) {
     if !app.dialogs.about {
         return;
@@ -622,6 +625,11 @@ fn about_dialog(app: &mut GitkApp, ctx: &Context) {
             ui.label("Copyright © 2026 Felipe Camargo");
             ui.label("Original gitk: Copyright © 2005-2016 Paul Mackerras");
             ui.label("Use and redistribute under the terms of the GNU General Public License");
+            ui.add_space(8.0);
+            ui.label(RichText::new("Contributors").strong());
+            for name in CONTRIBUTORS {
+                ui.label(*name);
+            }
         });
         close = buttons(ui, &["Close"]).is_some() || escape_pressed(ui);
     });
