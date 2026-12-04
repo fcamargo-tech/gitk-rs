@@ -123,6 +123,10 @@ fn main() -> ExitCode {
     if own_title_bar {
         tracker.set_undecorated();
     }
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    {
+        tracker.minimize_on_close = backend::is_wslg() && backend::uses_x11();
+    }
 
     let options = eframe::NativeOptions {
         viewport,

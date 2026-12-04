@@ -216,6 +216,9 @@ impl eframe::App for GitkApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         self.window.observe_window(&viewport, pixels_per_point);
+        if self.window.minimize_on_close && viewport.close_requested() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
         let total = ui.available_rect_before_wrap();
         // The panes keep their share of the window when its size changes.
         let forced = self.window.pane_sizes(total.size());

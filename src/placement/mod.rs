@@ -322,6 +322,10 @@ pub struct Tracker {
     maximize: Option<f32>,
     /// The window has no frame: gitk-rs draws its title bar.
     pub undecorated: bool,
+    /// Minimize the window as it closes. Under WSLg a closed window stays on
+    /// the screen, frozen, for about a second (whatever the application),
+    /// while a minimized one leaves it at once.
+    pub minimize_on_close: bool,
 }
 
 impl Tracker {
@@ -338,6 +342,7 @@ impl Tracker {
             framing: placed_at,
             maximize: placement.filter(|p| p.maximized).map(|p| p.scale),
             undecorated: false,
+            minimize_on_close: false,
         }
     }
 
