@@ -37,6 +37,21 @@ pub fn available() -> bool {
     false
 }
 
+/// Environment variable that forces the title bar: `own` (gitk-rs's, on
+/// any platform) or `system`.
+pub const ENV_VAR: &str = "GITK_RS_TITLE_BAR";
+
+/// Whether gitk-rs draws the title bar: as [`ENV_VAR`] says, else where
+/// [`available`] unless the preference (`pref`) says not to.
+#[must_use]
+pub fn wanted(pref: impl FnOnce() -> bool) -> bool {
+    match std::env::var(ENV_VAR).ok().as_deref().map(str::trim) {
+        Some("own") => true,
+        Some("system") => false,
+        _ => available() && pref(),
+    }
+}
+
 fn maximized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().maximized.unwrap_or(false))
 }

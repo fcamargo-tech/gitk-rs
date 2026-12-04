@@ -79,6 +79,11 @@ where it uses X11.
 There, gitk-rs draws its own title bar, in the theme's colours (WSLg draws
 window frames in light colours only), unless turned off in the preferences.
 .TP
+.B GITK_RS_TITLE_BAR
+\fBown\fR: gitk-rs draws the window's title bar; \fBsystem\fR: the
+window manager does.
+By default gitk-rs draws it under WSLg only.
+.TP
 .B LIBGL_ALWAYS_SOFTWARE
 Mesa's switch for its software renderer.
 Under WSLg, where the GPU driver is slow for gitk-rs, it defaults to

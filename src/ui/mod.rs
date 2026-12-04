@@ -234,6 +234,12 @@ impl eframe::App for GitkApp {
         }
     }
 
+    /// The interface colour, under the panes (around them when gitk-rs
+    /// draws the title bar). eframe's default is nearly black.
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        visuals.panel_fill.to_normalized_gamma_f32()
+    }
+
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.save_state(storage);
     }
@@ -294,5 +300,13 @@ fn panes(app: &mut GitkApp, ui: &mut egui::Ui, total: egui::Rect, forced: Option
             .min_size(110.0)
             .show(ui, |ui| staging::commit_panel(app, ui));
     }
-    egui::CentralPanel::default().show(ui, |ui| details_view::show(app, ui));
+    // The bottom margin of the side panels, so that the diff ends level
+    // with the file list.
+    let details = egui::Frame::central_panel(ui.style()).inner_margin(egui::Margin {
+        bottom: 2,
+        ..egui::Margin::same(8)
+    });
+    egui::CentralPanel::default()
+        .frame(details)
+        .show(ui, |ui| details_view::show(app, ui));
 }
