@@ -58,7 +58,12 @@ Set `RUST_LOG=debug` for diagnostic logging.
   context menu also discards its changes. Each hunk of the diff has Stage (or
   Unstage) and Discard buttons, and the diff's context menu does the same for
   the selected lines. Below the diff: Amend last commit, Sign off, and Commit
-  (`Ctrl-Enter`).
+  (`Ctrl-Enter`). With the preference "Stage and commit from the local
+  changes rows" off, those rows show the changes as gitk does, and the
+  staging view opens from the File menu only.
+- **Untracked files** count as local changes (unlike in gitk): the
+  local-changes row appears for them, and its diff shows them as new files.
+  A preference turns this off.
 - **Find bar**: containing / touching paths / adding-removing string /
   changing lines matching, with exact, ignore-case and regexp modes on all
   fields or just one.
@@ -70,7 +75,8 @@ Set `RUST_LOG=debug` for diagnostic logging.
 - **Views**: the gitk view editor (refs, author/committer/message filters,
   pickaxe, dates, limit/skip, sort order, first parent, simple history, extra
   arguments, paths, argscmd). Views marked "Remember this view" are saved.
-- **Preferences**: graph width limits, local changes, remote refs, auto-copy,
+- **Preferences**: graph width limits, local changes (with or without
+  untracked files, staging view or gitk's diff), remote refs, auto-copy,
   tab stop, near tags, diff limiting, external diff tool, web browser, date
   format, the theme, the interface, diff, highlight, label and graph-line
   colours, and font sizes. The light theme is gitk's; the dark one follows

@@ -112,6 +112,17 @@ impl GitkApp {
         }
     }
 
+    /// Shows the selected local-changes row again, after the preference
+    /// choosing how changed.
+    pub fn reshow_local_changes(&mut self) {
+        let selected = self.selected_commit().map(|c| c.id);
+        if let Some(id) = selected.filter(Oid::is_local_changes)
+            && !self.stage.forced
+        {
+            self.show_commit(id);
+        }
+    }
+
     pub fn leave_staging(&mut self) {
         self.stage.active = false;
         self.stage.busy = false;
@@ -138,10 +149,11 @@ impl GitkApp {
         let repo = Arc::clone(&self.repo);
         let amend = self.stage.amend;
         let paths = self.view_paths.clone();
+        let untracked = self.prefs.show_untracked;
         self.jobs.spawn(move || Msg::StageStatus {
             req,
             result: stage::status(&repo, amend)
-                .map(|status| (status, loader::has_local_changes(&repo, &paths))),
+                .map(|status| (status, loader::has_local_changes(&repo, &paths, untracked))),
         });
     }
 

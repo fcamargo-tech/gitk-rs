@@ -426,7 +426,7 @@ impl GitkApp {
 
         let req = self.views[self.cur_view]
             .opts
-            .log_request(self.prefs.show_local_changes);
+            .log_request(self.prefs.show_local_changes, self.prefs.show_untracked);
         self.view_paths.clone_from(&req.paths);
         let generation = self.load_generation;
         let jobs = self.jobs.clone();
@@ -784,6 +784,7 @@ impl GitkApp {
                 Vec::new()
             },
             tab_width: self.prefs.tab_stop,
+            untracked: self.prefs.show_untracked,
         }
     }
 
@@ -880,7 +881,10 @@ impl GitkApp {
     /// Shows a selected commit: in the details pane, or for the
     /// local-changes rows, in the staging view.
     pub fn show_commit(&mut self, id: Oid) {
-        if id.is_local_changes() && self.repo.work_tree().is_some() {
+        if id.is_local_changes()
+            && self.prefs.stage_local_changes
+            && self.repo.work_tree().is_some()
+        {
             self.enter_staging(Some(id));
             return;
         }

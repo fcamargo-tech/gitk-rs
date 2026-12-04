@@ -327,8 +327,12 @@ fn prefs_dialog(app: &mut GitkApp, ctx: &Context) {
             new.sanitize();
             let old = std::mem::replace(&mut app.prefs, new);
             let p = &app.prefs;
-            let reload = old.show_local_changes != p.show_local_changes;
-            let rediff = old.tab_stop != p.tab_stop || old.limit_diffs != p.limit_diffs;
+            let reload = old.show_local_changes != p.show_local_changes
+                || (p.show_local_changes && old.show_untracked != p.show_untracked);
+            let rediff = old.tab_stop != p.tab_stop
+                || old.limit_diffs != p.limit_diffs
+                || old.show_untracked != p.show_untracked;
+            let reshow = old.stage_local_changes != p.stage_local_changes;
             let reheader = old.date_format != p.date_format
                 || old.show_near_tags != p.show_near_tags
                 || old.max_refs != p.max_refs;
@@ -339,6 +343,9 @@ fn prefs_dialog(app: &mut GitkApp, ctx: &Context) {
             }
             if reheader {
                 app.redisplay_header();
+            }
+            if reshow && !reload {
+                app.reshow_local_changes();
             }
         }
         Some(_) => app.dialogs.prefs = None,
@@ -358,6 +365,23 @@ fn prefs_general(ui: &mut Ui, p: &mut Prefs) {
             ui.add(egui::DragValue::new(&mut p.max_graph_pct).range(10..=90));
             ui.end_row();
             ui.checkbox(&mut p.show_local_changes, "Show local changes");
+            ui.end_row();
+            ui.horizontal(|ui| {
+                ui.add_space(18.0);
+                ui.add_enabled(
+                    p.show_local_changes,
+                    egui::Checkbox::new(&mut p.show_untracked, "Including untracked files"),
+                );
+            });
+            ui.end_row();
+            ui.checkbox(
+                &mut p.stage_local_changes,
+                "Stage and commit from the local changes rows",
+            )
+            .on_hover_text(
+                "Selecting a local changes row opens the staging view; \
+                 otherwise it shows the changes as gitk does",
+            );
             ui.end_row();
             ui.checkbox(&mut p.hide_remotes, "Hide remote refs");
             ui.end_row();

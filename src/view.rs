@@ -212,7 +212,7 @@ impl ViewOptions {
 
     /// The `git log` request for this view.
     #[must_use]
-    pub fn log_request(&self, show_local_changes: bool) -> LogRequest {
+    pub fn log_request(&self, show_local_changes: bool, show_untracked: bool) -> LogRequest {
         let mut args = Vec::new();
         let flag = |args: &mut Vec<String>, on: bool, f: &str| {
             if on {
@@ -262,6 +262,7 @@ impl ViewOptions {
             args_cmd: (!args_cmd.is_empty()).then(|| args_cmd.to_owned()),
             date_order,
             show_local_changes,
+            show_untracked,
         }
     }
 
@@ -390,7 +391,7 @@ mod tests {
         assert_eq!(o.extra_args, "--no-merges");
         assert!(o.date_order);
 
-        let req = o.log_request(true);
+        let req = o.log_request(true, true);
         assert!(req.date_order);
         assert_eq!(
             req.args,
@@ -411,7 +412,7 @@ mod tests {
             paths: "src\n\n README \n".into(),
             ..ViewOptions::default()
         };
-        let req = o.log_request(false);
+        let req = o.log_request(false, false);
         assert_eq!(req.args, ["--no-merges"]);
         assert_eq!(req.paths, ["src", "README"]);
     }

@@ -195,6 +195,17 @@ impl Repo {
     }
 }
 
+/// Adds `paths` to a command line after `--`, or the whole work tree when
+/// there are none (commands like `ls-files` default to the current
+/// directory).
+pub(crate) fn push_pathspecs<'a>(args: &mut Vec<&'a str>, paths: &'a [String]) {
+    if paths.is_empty() {
+        args.push(":/");
+    } else {
+        args.extend(paths.iter().map(String::as_str));
+    }
+}
+
 fn check_output(cmd: &Command, output: Output) -> Result<Vec<u8>> {
     if output.status.success() {
         Ok(output.stdout)
