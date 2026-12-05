@@ -213,7 +213,7 @@ The image also contains Xvfb, xdotool and ImageMagick for headless UI checks
 
 ```sh
 scripts/package-deb.sh
-sudo apt install ./target/debian/gitk-rs_0.4.1-1_amd64.deb
+sudo apt install ./target/debian/gitk-rs_0.5.0-1_amd64.deb
 ```
 
 `make install` does both. The script runs [cargo-deb](https://lib.rs/crates/cargo-deb) in a container
