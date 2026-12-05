@@ -51,6 +51,8 @@ f\t\tScroll diff view to next file
 <F5>\t\tUpdate
 
 In the staging view (select a local-changes row):
+<Up>\t\tShow the previous changed file
+<Down>\t\tShow the next changed file
 <{m}-T>\t\tStage the file shown
 <{m}-U>\t\tUnstage the file shown
 <{m}-Enter>\tCommit
@@ -91,8 +93,11 @@ pub fn handle(app: &mut GitkApp, ctx: &Context) {
     if press(ctx, CMD, Key::Q) || press(ctx, CMD, Key::W) {
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
-    // Update (F5) and Reload (Shift-F5) both re-read refs and reload.
-    if press(ctx, SHIFT, Key::F5) || press(ctx, NONE, Key::F5) {
+    // Update (F5) and Reload (Shift-F5) both re-read refs and reload. (In
+    // the view editor, F5 applies the view.)
+    if app.dialogs.view_editor.is_none()
+        && (press(ctx, SHIFT, Key::F5) || press(ctx, NONE, Key::F5))
+    {
         app.update_commits();
     }
     if press(ctx, NONE, Key::F2) {
@@ -177,15 +182,24 @@ pub fn handle(app: &mut GitkApp, ctx: &Context) {
         || focused
             .is_some_and(|f| f == egui::Id::unique(FIND_ENTRY) || f == egui::Id::unique(SHA_ENTRY));
     if nav_ok {
+        // In the staging view, Up and Down go through its files (p, n, j
+        // and k still move in the commit list).
+        let step = |app: &mut GitkApp, delta: isize| {
+            if app.stage.active {
+                app.select_stage_file_relative(delta);
+            } else {
+                app.select_relative(delta);
+            }
+        };
         if press(ctx, SHIFT, Key::ArrowUp) {
             app.find_next(-1);
         } else if press(ctx, NONE, Key::ArrowUp) {
-            app.select_relative(-1);
+            step(app, -1);
         }
         if press(ctx, SHIFT, Key::ArrowDown) {
             app.find_next(1);
         } else if press(ctx, NONE, Key::ArrowDown) {
-            app.select_relative(1);
+            step(app, 1);
         }
         if press(ctx, NONE, Key::PageUp) {
             app.list.scroll_by = Some(-page);

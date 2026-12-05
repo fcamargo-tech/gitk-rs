@@ -16,10 +16,13 @@
 
 pub mod commit_list;
 pub mod details_view;
+pub mod dialog;
 pub mod dialogs;
 pub mod files;
+pub mod hscroll;
 pub mod keys;
 pub mod menu;
+pub mod split_view;
 pub mod staging;
 pub mod theme;
 pub mod title_bar;

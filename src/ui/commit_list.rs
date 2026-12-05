@@ -30,6 +30,9 @@ pub struct CommitListState {
     /// Scroll to the top (`false`) or bottom (`true`).
     pub scroll_to_end: Option<bool>,
     offset: f32,
+    /// How far the first column (graph and headlines) is scrolled sideways,
+    /// for headlines wider than the column.
+    h_offset: f32,
     view_height: f32,
     row_height: f32,
     reset: bool,
@@ -45,6 +48,7 @@ impl Default for CommitListState {
             scroll_by: None,
             scroll_to_end: None,
             offset: 0.0,
+            h_offset: 0.0,
             view_height: 0.0,
             row_height: 16.0,
             reset: false,
@@ -58,6 +62,7 @@ impl CommitListState {
     pub fn reset_scroll(&mut self) {
         self.reset = true;
         self.offset = 0.0;
+        self.h_offset = 0.0;
     }
 
     /// Number of whole rows that fit in the view.
@@ -152,6 +157,7 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
     }
 
     let split = app.list.split;
+    let h_offset = app.list.h_offset;
     let output = area.show_viewport(ui, |ui, viewport| {
         ui.set_height(row_h * n as f32);
         let content = ui.max_rect();
@@ -172,7 +178,8 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
         let layout = Layout {
             row_h,
             lane_w,
-            graph_x0: content.left() + 3.0,
+            // The first column scrolls sideways.
+            graph_x0: content.left() + 3.0 - h_offset,
             max_lanes: (app.prefs.max_graph_width as u16).min(pct_lanes).max(1),
             cols,
         };
@@ -184,10 +191,31 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
         let response = ui.interact(rows_rect, ui.scope_id().with("rows"), Sense::click());
         let painter = ui.painter().clone();
         let mut hits: Vec<(Rect, LabelHit)> = Vec::new();
+        // The width the first column needs for the rows in view.
+        let mut needed: f32 = 0.0;
         for row in first..last {
             let y = content.top() + row as f32 * row_h;
-            paint_row(app, &painter, &layout, row, y, &mut hits);
+            let right = paint_row(app, &painter, &layout, row, y, &mut hits);
+            needed = needed.max(right + h_offset - cols[0] + 8.0);
         }
+
+        // A scroll bar under the first column when a headline in view is
+        // wider than it.
+        let visible = Rect::from_min_size(content.min + viewport.min.to_vec2(), viewport.size());
+        let column = Rect::from_x_y_ranges(cols[0]..=(cols[1] - 5.0), visible.y_range());
+        let mut offset = h_offset;
+        super::hscroll::show(
+            ui,
+            ui.scope_id().with("hscroll"),
+            column,
+            visible,
+            super::hscroll::Extent {
+                content: needed,
+                view: cols[1] - 2.0 - cols[0],
+            },
+            &mut offset,
+        );
+        app.list.h_offset = offset;
 
         let row_at = |p: Pos2| {
             let r = ((p.y - content.top()) / row_h).floor();
@@ -358,6 +386,7 @@ fn highlighted_job(
     job
 }
 
+/// Paints a row; returns where its headline ends.
 fn paint_row(
     app: &mut GitkApp,
     painter: &Painter,
@@ -365,7 +394,7 @@ fn paint_row(
     row: usize,
     y: f32,
     hits: &mut Vec<(Rect, LabelHit)>,
-) {
+) -> f32 {
     let colors = &app.prefs.colors;
     let commit = &app.store.list[row];
     let row_rect = Rect::from_min_max(
@@ -455,6 +484,7 @@ fn paint_row(
         colors.found_bg,
     ));
     let pos = pos2(text_x, mid - galley.size().y / 2.0);
+    let right = pos.x + galley.size().x;
     if app.mark == Some(commit.id) {
         let r = Rect::from_min_size(pos, galley.size()).expand(1.5);
         text_painter.rect(
@@ -492,6 +522,7 @@ fn paint_row(
         );
         column(2, &date, FindField::Committer);
     }
+    right
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -652,7 +683,11 @@ fn row_menu(app: &mut GitkApp, ui: &mut Ui) {
             ));
         }
         if item(ui, true, "Reset HEAD branch to here") {
-            app.dialogs.reset = Some(ResetDialog::new(id, app.refs.head_branch.clone()));
+            app.dialogs.reset = Some(ResetDialog::new(
+                &app.store,
+                id,
+                app.refs.head_branch.clone(),
+            ));
         }
         if item(ui, true, "Mark this commit") {
             app.mark = Some(id);

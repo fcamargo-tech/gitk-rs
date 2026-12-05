@@ -2,6 +2,7 @@
 //! and message followed by its diff, or the contents of a file.
 
 use std::borrow::Cow;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
@@ -94,7 +95,12 @@ pub struct Document {
     pub file_rows: Vec<usize>,
     filter: DiffFilter,
     max_chars: usize,
+    /// Changes whenever the rows do (for views that cache a layout).
+    generation: u64,
 }
+
+/// The source of [`Document::generation`].
+static GENERATION: AtomicU64 = AtomicU64::new(1);
 
 impl Document {
     #[must_use]
@@ -153,6 +159,13 @@ impl Document {
             .map(|r| self.row_text(r).chars().count())
             .max()
             .unwrap_or(0);
+        self.generation = GENERATION.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// A number that changes whenever the rows change.
+    #[must_use]
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     /// Length of the longest row, in characters (for horizontal scrolling).

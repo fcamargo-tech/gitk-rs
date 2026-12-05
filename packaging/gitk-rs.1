@@ -24,10 +24,14 @@ Selecting the local changes rows (or \fBFile \(-> Stage and commit\fR)
 shows the staging view, as in \fBgit gui\fR: the unstaged and staged files,
 the diff with buttons to stage, unstage or discard hunks and selected lines,
 and a commit message editor.
+There, the Up and Down keys step through the changed files.
 A preference makes the local changes rows show the changes as gitk does
 instead.
 Untracked files count as local changes, and show as new files in the diff
 of the unstaged changes, unless turned off in the preferences.
+.PP
+The \fBSide by side\fR option above the diff shows the old version beside
+the new one, as \fBmeld\fR does, with the words that changed highlighted.
 .PP
 The Debian package installs it as
 .B gitk
