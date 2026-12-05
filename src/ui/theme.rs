@@ -11,6 +11,44 @@ use crate::settings::{Colors, Theme};
 /// and drop-down lists (with white text), and the dark theme's focus.
 pub const ACCENT: Color32 = Color32::from_rgb(0x00, 0x78, 0xd4);
 
+/// Actions that destroy data, and error messages.
+pub const DANGER: Color32 = Color32::from_rgb(0xc4, 0x2b, 0x1c);
+
+/// Warning messages.
+pub const WARNING: Color32 = Color32::from_rgb(0xd8, 0x8c, 0x00);
+
+/// A button filled with the accent colour: at rest, under the pointer and
+/// pressed.
+#[must_use]
+pub fn accent_states() -> [Color32; 3] {
+    [
+        ACCENT,
+        Color32::from_rgb(0x1a, 0x86, 0xd9),
+        Color32::from_rgb(0x00, 0x67, 0xb8),
+    ]
+}
+
+/// A button for an action that destroys data, in the same states.
+#[must_use]
+pub fn danger_states() -> [Color32; 3] {
+    [
+        DANGER,
+        Color32::from_rgb(0xd6, 0x3c, 0x2c),
+        Color32::from_rgb(0xa8, 0x24, 0x17),
+    ]
+}
+
+/// Text telling what is wrong (a field's problem), readable on the theme's
+/// background.
+#[must_use]
+pub fn danger_text(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(0xf1, 0x70, 0x70)
+    } else {
+        DANGER
+    }
+}
+
 /// The widget visuals of `theme`, built around the interface colours of
 /// `colors`.
 #[must_use]

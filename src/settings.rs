@@ -226,6 +226,8 @@ pub struct Prefs {
     // Remembered state of the diff toolbar
     pub diff_context: u32,
     pub ignore_space: bool,
+    /// Show diffs side by side (old version at the left, new at the right).
+    pub side_by_side: bool,
 }
 
 impl Default for Prefs {
@@ -254,6 +256,7 @@ impl Default for Prefs {
             own_title_bar: true,
             diff_context: 3,
             ignore_space: false,
+            side_by_side: false,
         }
     }
 }

@@ -52,6 +52,8 @@ pub struct StageState {
     status_req: u64,
     /// The side to show a file of when the status comes in.
     prefer: Option<Side>,
+    /// Scroll the file lists to the file shown (after Up or Down).
+    pub reveal_file: bool,
 }
 
 impl StageState {
@@ -262,6 +264,42 @@ impl GitkApp {
         }
     }
 
+    /// Up and Down in the staging view: shows the previous or next file of
+    /// the file lists, the unstaged files then the staged ones.
+    pub fn select_stage_file_relative(&mut self, delta: isize) {
+        let status = &self.stage.status;
+        let files: Vec<(Side, &str)> = status
+            .unstaged
+            .iter()
+            .map(|e| (Side::Unstaged, e.path.as_str()))
+            .chain(
+                status
+                    .staged
+                    .iter()
+                    .map(|e| (Side::Staged, e.path.as_str())),
+            )
+            .collect();
+        let Some(last) = files.len().checked_sub(1) else {
+            return;
+        };
+        let current = self
+            .stage
+            .file
+            .as_ref()
+            .and_then(|(side, path)| files.iter().position(|&(s, p)| s == *side && p == path));
+        let target = match current {
+            Some(i) => i.saturating_add_signed(delta).min(last),
+            None if delta > 0 => 0,
+            None => last,
+        };
+        if current != Some(target) {
+            let (side, path) = files[target];
+            let path = path.to_owned();
+            self.show_stage_file(side, path, false);
+            self.stage.reveal_file = true;
+        }
+    }
+
     /// Shows the diff of a changed file; `same` keeps the scroll position
     /// (when it is shown again after a change).
     pub fn show_stage_file(&mut self, side: Side, path: String, same: bool) {
@@ -331,12 +369,13 @@ impl GitkApp {
 
     /// The patch lines (hunk, line) of the diff rows `rows`.
     #[must_use]
-    pub fn patch_lines(&self, rows: std::ops::RangeInclusive<usize>) -> HashSet<(usize, usize)> {
-        rows.filter_map(|r| match self.patch_row(r)? {
-            PatchRow::Line(h, l) => Some((h, l)),
-            PatchRow::Hunk(_) => None,
-        })
-        .collect()
+    pub fn patch_lines(&self, rows: impl IntoIterator<Item = usize>) -> HashSet<(usize, usize)> {
+        rows.into_iter()
+            .filter_map(|r| match self.patch_row(r)? {
+                PatchRow::Line(h, l) => Some((h, l)),
+                PatchRow::Hunk(_) => None,
+            })
+            .collect()
     }
 
     /// Stages, unstages or discards the given lines (all of a hunk's for

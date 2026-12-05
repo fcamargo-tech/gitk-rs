@@ -13,6 +13,7 @@ mod git;
 mod graph;
 mod placement;
 mod settings;
+mod split;
 mod store;
 mod ui;
 mod view;

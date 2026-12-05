@@ -5,6 +5,7 @@
 //! huge diffs stay fast. Selection and copying are implemented on top.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use eframe::egui::{
     self, Color32, CursorIcon, Key, Pos2, Rect, Sense, Stroke, TextEdit, TextFormat, Ui, pos2,
@@ -16,6 +17,9 @@ use crate::app::{Content, GitkApp, WordDiff};
 use crate::details::{DiffFilter, LineStyle, Row, Seg};
 use crate::git::Oid;
 use crate::git::diff::{LineKind, SpanKind};
+use crate::split::SplitLayout;
+
+use super::split_view::{self, SplitSel};
 
 /// A position in the document: row and character (not byte) column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -24,19 +28,27 @@ pub struct TextPos {
     pub col: usize,
 }
 
-/// Scroll and selection state of the document view.
+/// Scroll and selection state of the document view (unified or side by
+/// side).
 #[derive(Debug, Default)]
 pub struct DocViewState {
-    offset: f32,
-    view_height: f32,
-    row_height: f32,
+    pub(super) offset: f32,
+    pub(super) view_height: f32,
+    pub(super) row_height: f32,
     selection: Option<(TextPos, TextPos)>,
-    ctx_row: Option<usize>,
+    /// The document row last right-clicked.
+    pub(super) ctx_row: Option<usize>,
+    /// The side-by-side layout and the document generation it is for.
+    pub(super) split: Option<(u64, Arc<SplitLayout>)>,
+    pub(super) split_sel: Option<SplitSel>,
+    /// How far the side-by-side view is scrolled sideways.
+    pub(super) h_offset: f32,
 }
 
 impl DocViewState {
     pub fn clear_selection(&mut self) {
         self.selection = None;
+        self.split_sel = None;
     }
 }
 
@@ -44,7 +56,13 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
     search_bar(app, ui);
     options_bar(app, ui);
     ui.add_space(2.0);
-    super::pane_frame(&app.prefs).show(ui, |ui| document(app, ui));
+    super::pane_frame(&app.prefs).show(ui, |ui| {
+        if split_view::active(app) {
+            split_view::document(app, ui);
+        } else {
+            document(app, ui);
+        }
+    });
 }
 
 fn search_bar(app: &mut GitkApp, ui: &mut Ui) {
@@ -90,6 +108,20 @@ fn options_bar(app: &mut GitkApp, ui: &mut Ui) {
         if resp.changed() && !resp.dragged() || resp.drag_stopped() {
             app.reload_diff();
         }
+        let both = app.details.filter == DiffFilter::Diff;
+        if ui
+            .add_enabled(
+                both,
+                egui::Checkbox::new(&mut app.prefs.side_by_side, "Side by side"),
+            )
+            .on_hover_text("Show the old and new versions next to each other")
+            .on_disabled_hover_text("Shows both versions: choose Diff")
+            .changed()
+        {
+            // Keep the same lines in view.
+            app.details.scroll_to_row = Some(app.details.top_row);
+            app.details.view.clear_selection();
+        }
         // Staging needs the exact line diff.
         if app.stage.active {
             return;
@@ -114,14 +146,14 @@ fn options_bar(app: &mut GitkApp, ui: &mut Ui) {
 
 /// How a piece of a row is decorated.
 #[derive(Debug, Clone, Copy)]
-enum Overlay {
+pub(super) enum Overlay {
     Color(Color32),
     Background(Color32),
     Link,
 }
 
 /// Builds the layout of one row from its base format and overlays.
-fn build_job(
+pub(super) fn build_job(
     text: &str,
     base: &TextFormat,
     overlays: &[(Range<usize>, Overlay)],
@@ -162,22 +194,22 @@ fn build_job(
 }
 
 /// Everything needed to draw one row.
-struct RowView {
-    text: String,
-    job: LayoutJob,
+pub(super) struct RowView {
+    pub(super) text: String,
+    pub(super) job: LayoutJob,
     /// Full-width background.
-    background: Option<Color32>,
+    pub(super) background: Option<Color32>,
     /// Commit links and URLs, as byte ranges.
-    links: Vec<(Range<usize>, LinkTarget)>,
+    pub(super) links: Vec<(Range<usize>, LinkTarget)>,
 }
 
 #[derive(Debug, Clone)]
-enum LinkTarget {
+pub(super) enum LinkTarget {
     Commit(Oid),
     Url(String),
 }
 
-fn row_view(app: &GitkApp, row: usize) -> RowView {
+pub(super) fn row_view(app: &GitkApp, row: usize) -> RowView {
     let prefs = &app.prefs;
     let c = &prefs.colors;
     let doc = &app.details.doc;
@@ -290,8 +322,27 @@ fn row_view(app: &GitkApp, row: usize) -> RowView {
     }
 }
 
-fn char_to_byte(text: &str, col: usize) -> usize {
+pub(super) fn char_to_byte(text: &str, col: usize) -> usize {
     text.char_indices().nth(col).map_or(text.len(), |(i, _)| i)
+}
+
+/// The word (letters, digits and `_`) at character `col` of `text`, as a
+/// character range.
+pub(super) fn word_at(text: &str, col: usize) -> Option<Range<usize>> {
+    let chars: Vec<char> = text.chars().collect();
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    if !chars.get(col).is_some_and(|c| is_word(*c)) {
+        return None;
+    }
+    let mut s = col;
+    while s > 0 && is_word(chars[s - 1]) {
+        s -= 1;
+    }
+    let mut e = col;
+    while e < chars.len() && is_word(chars[e]) {
+        e += 1;
+    }
+    Some(s..e)
 }
 
 /// The rendered text of the selection.
@@ -320,7 +371,7 @@ fn selection_text(app: &GitkApp, (a, b): (TextPos, TextPos)) -> String {
 }
 
 #[derive(Debug)]
-enum Click {
+pub(super) enum Click {
     Commit(Oid),
     Url(String),
 }
@@ -515,26 +566,15 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
             {
                 // Select the word under the pointer.
                 let tp = to_text_pos(p);
-                let text = app.details.doc.row_text(tp.row).into_owned();
-                let chars: Vec<char> = text.chars().collect();
-                let is_word = |c: char| c.is_alphanumeric() || c == '_';
-                if chars.get(tp.col).is_some_and(|c| is_word(*c)) {
-                    let mut s = tp.col;
-                    while s > 0 && is_word(chars[s - 1]) {
-                        s -= 1;
-                    }
-                    let mut e = tp.col;
-                    while e < chars.len() && is_word(chars[e]) {
-                        e += 1;
-                    }
+                if let Some(word) = word_at(&app.details.doc.row_text(tp.row), tp.col) {
                     app.details.view.selection = Some((
                         TextPos {
                             row: tp.row,
-                            col: s,
+                            col: word.start,
                         },
                         TextPos {
                             row: tp.row,
-                            col: e,
+                            col: word.end,
                         },
                     ));
                 }
@@ -559,6 +599,29 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
     if let Some(action) = hunk_action {
         super::staging::run_hunk_action(app, action);
     }
+    follow(app, ui, click);
+
+    // Copy (Ctrl-C) when nothing else has keyboard focus.
+    if let Some(sel) = app.details.view.selection
+        && sel.0 != sel.1
+        && !ui.ctx().egui_wants_keyboard_input()
+        && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy)))
+    {
+        let text = selection_text(app, sel);
+        ui.ctx().copy_text(text);
+    }
+
+    super::context_menu(&response, |ui| {
+        let sel = app.details.view.selection.filter(|(a, b)| a != b);
+        let rows = sel.map(|(a, b)| (a.row.min(b.row)..=a.row.max(b.row)).collect());
+        diff_menu(app, ui, rows, |app| {
+            sel.map_or_default(|sel| selection_text(app, sel))
+        });
+    });
+}
+
+/// Follows a clicked commit link or URL.
+pub(super) fn follow(app: &mut GitkApp, ui: &Ui, click: Option<Click>) {
     match click {
         Some(Click::Commit(id)) => {
             if !app.select_id(id, true) {
@@ -571,18 +634,6 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
         Some(Click::Url(url)) => open_url(app, ui, &url),
         None => {}
     }
-
-    // Copy (Ctrl-C) when nothing else has keyboard focus.
-    if let Some(sel) = app.details.view.selection
-        && sel.0 != sel.1
-        && !ui.ctx().egui_wants_keyboard_input()
-        && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy)))
-    {
-        let text = selection_text(app, sel);
-        ui.ctx().copy_text(text);
-    }
-
-    super::context_menu(&response, |ui| diff_menu(app, ui));
 }
 
 fn open_url(app: &mut GitkApp, ui: &Ui, url: &str) {
@@ -594,17 +645,18 @@ fn open_url(app: &mut GitkApp, ui: &Ui, url: &str) {
     }
 }
 
-/// gitk's `diff_menu` plus copy commands.
-fn diff_menu(app: &mut GitkApp, ui: &mut Ui) {
+/// gitk's `diff_menu` plus copy commands. `selected` holds the document
+/// rows of the selection, if there is one, and `copy` gives its text.
+pub(super) fn diff_menu(
+    app: &mut GitkApp,
+    ui: &mut Ui,
+    selected: Option<Vec<usize>>,
+    copy: impl FnOnce(&GitkApp) -> String,
+) {
     let row = app.details.view.ctx_row;
+    let has_selection = selected.is_some();
     if app.stage.active {
-        let rows = app
-            .details
-            .view
-            .selection
-            .filter(|(a, b)| a != b)
-            .map(|(a, b)| (a.row.min(b.row), a.row.max(b.row)));
-        super::staging::diff_menu(app, ui, rows, row);
+        super::staging::diff_menu(app, ui, selected, row);
     }
     let is_commit = matches!(app.details.content, Content::Commit(_));
     let line = row.and_then(|r| app.details.doc.diff_line(r));
@@ -643,16 +695,13 @@ fn diff_menu(app: &mut GitkApp, ui: &mut Ui) {
         }
     }
     ui.separator();
-    let sel = app.details.view.selection.filter(|(a, b)| a != b);
     if ui
-        .add_enabled(sel.is_some(), egui::Button::new("Copy"))
+        .add_enabled(has_selection, egui::Button::new("Copy"))
         .clicked()
     {
         ui.close();
-        if let Some(sel) = sel {
-            let text = selection_text(app, sel);
-            ui.ctx().copy_text(text);
-        }
+        let text = copy(app);
+        ui.ctx().copy_text(text);
     }
     if ui.button("Copy all").clicked() {
         ui.close();

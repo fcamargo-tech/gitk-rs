@@ -84,6 +84,10 @@ fn section(app: &mut GitkApp, ui: &mut Ui, side: Side) {
                             Side::Staged => "unstage",
                         }
                     ));
+                    if selected && app.stage.reveal_file {
+                        app.stage.reveal_file = false;
+                        resp.scroll_to_me(None);
+                    }
                     if resp.double_clicked() {
                         toggle = Some(e.path.clone());
                     } else if resp.clicked() {
@@ -377,12 +381,7 @@ pub fn run_hunk_action(app: &mut GitkApp, action: HunkAction) {
 
 /// The staging entries of the diff's context menu: for the selected lines
 /// (or else the line clicked) and its hunk.
-pub fn diff_menu(
-    app: &mut GitkApp,
-    ui: &mut Ui,
-    rows: Option<(usize, usize)>,
-    clicked: Option<usize>,
-) {
+pub fn diff_menu(app: &mut GitkApp, ui: &mut Ui, rows: Option<Vec<usize>>, clicked: Option<usize>) {
     let Some(side) = app.stage.file.as_ref().map(|(s, _)| *s) else {
         return;
     };
@@ -392,8 +391,8 @@ pub fn diff_menu(
         return;
     }
     let lines = match (rows, clicked) {
-        (Some((a, b)), _) => app.patch_lines(a..=b),
-        (None, Some(r)) => app.patch_lines(r..=r),
+        (Some(rows), _) => app.patch_lines(rows),
+        (None, Some(r)) => app.patch_lines([r]),
         (None, None) => HashSet::new(),
     };
     let lines: HashSet<(usize, usize)> = lines

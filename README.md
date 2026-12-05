@@ -41,30 +41,41 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
 ## Features
 
 - **Commit list**: lane graph with merge colours, the HEAD commit's node in
-  yellow, branch/remote/tag labels (the checked-out branch in bold), author and
-  date columns with draggable splitters, and the "local uncommitted changes" /
-  "changes checked in to index" rows. `--left-right` marks branch sides.
-  Large histories stream in the background; the graph is laid out
-  incrementally and only the visible rows are drawn.
+  yellow, branch/remote/tag labels (the checked-out branch in bold), author
+  and date columns with draggable splitters, and the "local uncommitted
+  changes" / "changes checked in to index" rows. `--left-right` marks branch
+  sides. Large histories stream in the background; the graph is laid out
+  incrementally and only the visible rows are drawn. Headlines wider than
+  their column scroll sideways (Shift-wheel, or the scroll bar that appears
+  under the column when something does not fit).
 - **Details pane**: the commit header (author, committer, tags, parents,
   children, branches, follows, precedes) with clickable commit ids and URLs,
   followed by the diff. Options for Diff / Old version / New version, lines of
   context, ignore space change, and line, markup-word or colour-word diffs.
   It has incremental search, text selection, copy, "Show origin of this line"
   and "Run git gui blame on this line".
+- **Side-by-side diff**: the "Side by side" option (also in the preferences)
+  shows the old version at the left and the new one at the right, as meld
+  does: each changed line beside the line that replaces it, the words that
+  changed highlighted, blank space where a side has no line, and bands
+  joining each change across. Line numbers are on both sides; a selection
+  stays on one side, so copying gives that version's text. It works in the
+  staging view too, with the hunk buttons on each `@@` line.
 - **File list**: Patch mode (files in the diff, click to scroll) and Tree mode
-  (the commit's tree; click a file to view it). The context menu offers
-  highlight this too/only, external diff, blame parent commit and copy path.
+  (the commit's tree; click a file to view it). `Shift-Up` and `Shift-Down`
+  step through the files as clicks would. The context menu offers highlight
+  this too/only, external diff, blame parent commit and copy path.
 - **Staging view** (a built-in git gui): selecting a local-changes row, or
   File → Stage and commit, turns the lower panes into the unstaged and staged
   files and a commit message editor. Click a file to see its diff;
   double-click it (or press `Ctrl-T` / `Ctrl-U`) to stage or unstage it; its
   context menu also discards its changes. Each hunk of the diff has Stage (or
   Unstage) and Discard buttons, and the diff's context menu does the same for
-  the selected lines. Below the diff: Amend last commit, Sign off, and Commit
-  (`Ctrl-Enter`). With the preference "Stage and commit from the local
-  changes rows" off, those rows show the changes as gitk does, and the
-  staging view opens from the File menu only.
+  the selected lines. `Shift-Up` and `Shift-Down` step through the changed
+  files (the unstaged ones, then the staged ones). Below the diff: Amend last
+  commit, Sign off, and Commit (`Ctrl-Enter`). With the preference "Stage and
+  commit from the local changes rows" off, those rows show the changes as gitk
+  does, and the staging view opens from the File menu only.
 - **Untracked files** count as local changes (unlike in gitk): the
   local-changes row appears for them, and its diff shows them as new files.
   A preference turns this off.
@@ -79,12 +90,20 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
 - **Views**: the gitk view editor (refs, author/committer/message filters,
   pickaxe, dates, limit/skip, sort order, first parent, simple history, extra
   arguments, paths, argscmd). Views marked "Remember this view" are saved.
+- **Dialogs** share one design: a header with the title and a close button,
+  fields lined up in a form, problems shown under the field while typing, and
+  the buttons in a footer. The main action is at the outer right next to
+  Cancel (on Windows, first and then Cancel), extra actions are at the left,
+  and actions that destroy data are red with a warning icon. `Enter` runs the
+  main action, never a destructive one, and `Escape` cancels. The view editor,
+  key bindings and references windows can stay open beside the main window.
 - **Preferences**: graph width limits, local changes (with or without
   untracked files, staging view or gitk's diff), remote refs, auto-copy,
-  tab stop, near tags, diff limiting, external diff tool, web browser, date
-  format, the theme, the interface, diff, highlight, label and graph-line
-  colours, and font sizes. The light theme is gitk's; the dark one follows
-  VS Code's default theme, Dark Modern. View → Theme switches between them.
+  side-by-side diffs, tab stop, near tags, diff limiting, external diff tool,
+  web browser, date format, the theme, the interface, diff, highlight, label
+  and graph-line colours, and font sizes. The light theme is gitk's; the dark
+  one follows VS Code's default theme, Dark Modern. View → Theme switches
+  between them.
 - **Window**: it opens on the monitor of the window that has the focus
   (normally the terminal it was started from), with the size, position and
   pane layout it had when it was closed, as far as they fit there. On another
@@ -102,6 +121,8 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   same on every platform. Preferences set font sizes, not font families.
 - The interface is in English only. gitk's translations are not included.
 - Update (F5) and Reload (Shift-F5) both reload the view and re-read refs.
+- `Shift-Up` and `Shift-Down` step through the files of the commit; in gitk
+  they find the previous or next match, which `?` and `Return` still do.
 - Preferences and views are stored with eframe's persistence (in the platform's
   application-data directory), not in `~/.config/git/gitk`.
 
@@ -230,11 +251,12 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 | `src/view.rs`, `src/cli.rs` | Views (saved `git log` argument sets) and command-line parsing |
 | `src/find.rs` | Find bar matching and the `git diff-tree` based searches |
 | `src/details.rs` | The details-pane document: header lines, diff rows, filters, links |
+| `src/split.rs` | The side-by-side layout of a diff: paired lines, changed blocks and changed words |
 | `src/settings.rs` | Preferences, colour themes and date formatting |
 | `src/placement/` | Window placement: monitors and the focused window (X11, WSLg), saved geometry and pane layout |
 | `src/app.rs` | Application state, background jobs and all actions |
 | `src/app/staging.rs` | The staging view's state and actions |
-| `src/ui/` | egui rendering: commit list, toolbars, details view, file list, staging view, menus, the WSLg title bar, keys, dialogs |
+| `src/ui/` | egui rendering: commit list, toolbars, details view (unified and side by side), file list, staging view, menus, the WSLg title bar, keys, the shared dialog frame and the dialogs |
 | `packaging/` | Debian packaging: build image, copyright file, man page |
 
 Background work (log loading, diffs, near tags, git find, git commands) runs on

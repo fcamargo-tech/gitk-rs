@@ -56,6 +56,13 @@ fn entry(
     resp
 }
 
+/// Scrolls the list to the highlighted entry once a key moved it there.
+fn reveal(app: &mut GitkApp, resp: &egui::Response) {
+    if std::mem::take(&mut app.files.reveal) {
+        resp.scroll_to_me(None);
+    }
+}
+
 fn patch_list(app: &mut GitkApp, ui: &mut Ui) {
     let font = super::main_font(&app.prefs);
     let fg = app.prefs.colors.fg;
@@ -72,12 +79,18 @@ fn patch_list(app: &mut GitkApp, ui: &mut Ui) {
         .collect();
 
     let resp = entry(ui, "Comments", &font, fg, highlighted.is_none(), sel_bg);
+    if highlighted.is_none() {
+        reveal(app, &resp);
+    }
     if resp.clicked() {
         app.scroll_to_file(None);
     }
     let mut clicked = None;
     for (i, name) in names.iter().enumerate() {
         let resp = entry(ui, name, &font, fg, highlighted == Some(i), sel_bg);
+        if highlighted == Some(i) {
+            reveal(app, &resp);
+        }
         if resp.clicked() {
             clicked = Some(i);
         }
@@ -118,6 +131,9 @@ fn tree_list(app: &mut GitkApp, ui: &mut Ui) {
                 entry(ui, &label, &font, fg, selected, sel_bg)
             })
             .inner;
+        if selected {
+            reveal(app, &resp);
+        }
         if resp.clicked() {
             if e.is_dir {
                 toggle = Some(e.path.clone());
