@@ -62,19 +62,20 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   stays on one side, so copying gives that version's text. It works in the
   staging view too, with the hunk buttons on each `@@` line.
 - **File list**: Patch mode (files in the diff, click to scroll) and Tree mode
-  (the commit's tree; click a file to view it). The context menu offers
-  highlight this too/only, external diff, blame parent commit and copy path.
+  (the commit's tree; click a file to view it). `Shift-Up` and `Shift-Down`
+  step through the files as clicks would. The context menu offers highlight
+  this too/only, external diff, blame parent commit and copy path.
 - **Staging view** (a built-in git gui): selecting a local-changes row, or
   File → Stage and commit, turns the lower panes into the unstaged and staged
   files and a commit message editor. Click a file to see its diff;
   double-click it (or press `Ctrl-T` / `Ctrl-U`) to stage or unstage it; its
   context menu also discards its changes. Each hunk of the diff has Stage (or
   Unstage) and Discard buttons, and the diff's context menu does the same for
-  the selected lines. `Up` and `Down` step through the changed files (the
-  unstaged ones, then the staged ones). Below the diff: Amend last commit,
-  Sign off, and Commit (`Ctrl-Enter`). With the preference "Stage and commit
-  from the local changes rows" off, those rows show the changes as gitk does,
-  and the staging view opens from the File menu only.
+  the selected lines. `Shift-Up` and `Shift-Down` step through the changed
+  files (the unstaged ones, then the staged ones). Below the diff: Amend last
+  commit, Sign off, and Commit (`Ctrl-Enter`). With the preference "Stage and
+  commit from the local changes rows" off, those rows show the changes as gitk
+  does, and the staging view opens from the File menu only.
 - **Untracked files** count as local changes (unlike in gitk): the
   local-changes row appears for them, and its diff shows them as new files.
   A preference turns this off.
@@ -120,6 +121,8 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   same on every platform. Preferences set font sizes, not font families.
 - The interface is in English only. gitk's translations are not included.
 - Update (F5) and Reload (Shift-F5) both reload the view and re-read refs.
+- `Shift-Up` and `Shift-Down` step through the files of the commit; in gitk
+  they find the previous or next match, which `?` and `Return` still do.
 - Preferences and views are stored with eframe's persistence (in the platform's
   application-data directory), not in `~/.config/git/gitk`.
 

@@ -28,8 +28,8 @@ pub fn help_text() -> String {
 <{m}-Down>\tScroll commit list down one line
 <{m}-PageUp>\tScroll commit list up one page
 <{m}-PageDown>\tScroll commit list down one page
-<Shift-Up>\tFind backwards (upwards, later commits)
-<Shift-Down>\tFind forwards (downwards, earlier commits)
+<Shift-Up>\tShow the previous file of the commit
+<Shift-Down>\tShow the next file of the commit
 <Delete>, b\tScroll diff view up one page
 <Backspace>\tScroll diff view up one page
 <Space>\t\tScroll diff view down one page
@@ -51,8 +51,8 @@ f\t\tScroll diff view to next file
 <F5>\t\tUpdate
 
 In the staging view (select a local-changes row):
-<Up>\t\tShow the previous changed file
-<Down>\t\tShow the next changed file
+<Shift-Up>\tShow the previous changed file
+<Shift-Down>\tShow the next changed file
 <{m}-T>\t\tStage the file shown
 <{m}-U>\t\tUnstage the file shown
 <{m}-Enter>\tCommit
@@ -182,24 +182,18 @@ pub fn handle(app: &mut GitkApp, ctx: &Context) {
         || focused
             .is_some_and(|f| f == egui::Id::unique(FIND_ENTRY) || f == egui::Id::unique(SHA_ENTRY));
     if nav_ok {
-        // In the staging view, Up and Down go through its files (p, n, j
-        // and k still move in the commit list).
-        let step = |app: &mut GitkApp, delta: isize| {
-            if app.stage.active {
-                app.select_stage_file_relative(delta);
-            } else {
-                app.select_relative(delta);
-            }
-        };
+        // Up and Down move in the commit list; with Shift, through the
+        // files of the commit (or of the staging view). gitk finds with
+        // Shift; Return, Ctrl-G and ? still do.
         if press(ctx, SHIFT, Key::ArrowUp) {
-            app.find_next(-1);
+            app.step_file(-1);
         } else if press(ctx, NONE, Key::ArrowUp) {
-            step(app, -1);
+            app.select_relative(-1);
         }
         if press(ctx, SHIFT, Key::ArrowDown) {
-            app.find_next(1);
+            app.step_file(1);
         } else if press(ctx, NONE, Key::ArrowDown) {
-            step(app, 1);
+            app.select_relative(1);
         }
         if press(ctx, NONE, Key::PageUp) {
             app.list.scroll_by = Some(-page);

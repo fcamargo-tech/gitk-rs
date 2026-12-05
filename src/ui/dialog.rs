@@ -391,20 +391,32 @@ impl<'a> Dialog<'a> {
     ) -> Chrome<A> {
         let mut footer = Footer::default();
         if self.resizable.is_some() {
-            // Fill the window, with the footer at the bottom.
+            // Fill the window: the footer at the bottom, the content above
+            // it (as tall as the footer was in the previous frame). Neither
+            // may reach past the window, which would grow to hold them,
+            // and again in the next frame.
             let footer_key = self.id.with("footer-height");
             let footer_h = ui.data(|d| d.get_temp::<f32>(footer_key)).unwrap_or(52.0);
-            let mut body = ui.available_rect_before_wrap();
-            body.max.y = (body.max.y - footer_h).max(body.min.y + 40.0);
-            ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
-                Frame::NONE.inner_margin(margin).show(ui, |ui| {
-                    ui.set_min_size(ui.available_size());
-                    content(ui, &mut footer);
-                });
+            let area = ui.available_rect_before_wrap();
+            let mut body = area;
+            body.max.y = (area.max.y - footer_h).max(area.min.y + 40.0);
+            let mut body_ui = ui.new_child(UiBuilder::new().max_rect(body));
+            Frame::NONE.inner_margin(margin).show(&mut body_ui, |ui| {
+                ui.set_min_size(ui.available_size());
+                content(ui, &mut footer);
             });
-            ui.advance_cursor_after_rect(body);
-            let shown = footer_band(ui, colors, &footer);
-            ui.data_mut(|d| d.insert_temp(footer_key, shown.height));
+            let mut footer_ui = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(area)
+                    .layout(Layout::bottom_up(Align::Min)),
+            );
+            let shown = footer_band(&mut footer_ui, colors, &footer);
+            // Content that does not fit makes the window larger, once.
+            ui.advance_cursor_after_rect(area.union(body_ui.min_rect()));
+            if (shown.height - footer_h).abs() > 0.5 {
+                ui.data_mut(|d| d.insert_temp(footer_key, shown.height));
+                ui.ctx().request_repaint();
+            }
             Chrome::new(closed, ui, enter_key, &footer, shown)
         } else {
             Frame::NONE

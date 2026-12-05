@@ -237,6 +237,8 @@ pub struct FilesState {
     /// the diff scrolls elsewhere, even when the diff cannot scroll it to the
     /// top (a short file at the end), as in gitk.
     pub chosen: Option<ChosenFile>,
+    /// Scroll the list to the highlighted entry (after a key moved it).
+    pub reveal: bool,
     tree_req: u64,
 }
 
@@ -1080,6 +1082,72 @@ impl GitkApp {
             index,
             top_row: None,
         });
+    }
+
+    /// Shift-Up / Shift-Down: shows the previous or next file of the file
+    /// list (in the staging view, of the changed files), as a click on it
+    /// does. The list ends do not wrap around.
+    pub fn step_file(&mut self, delta: isize) {
+        if self.stage.active {
+            self.select_stage_file_relative(delta);
+            return;
+        }
+        match self.files.mode {
+            FileListMode::Patch => {
+                let n = self.details.doc.diff.files.len();
+                if n == 0 {
+                    return;
+                }
+                // "Comments" is the first entry, then the files.
+                let current = self.highlighted_file().map_or(0, |i| i + 1);
+                let target = current.saturating_add_signed(delta).min(n);
+                if target != current {
+                    self.scroll_to_file(target.checked_sub(1));
+                    self.files.reveal = true;
+                }
+            }
+            FileListMode::Tree => {
+                let files = self.visible_tree_files();
+                let Some(last) = files.len().checked_sub(1) else {
+                    return;
+                };
+                let current = self
+                    .files
+                    .selected
+                    .as_deref()
+                    .and_then(|s| files.iter().position(|f| *f == s));
+                let target = match current {
+                    Some(i) => i.saturating_add_signed(delta).min(last),
+                    None if delta > 0 => 0,
+                    None => last,
+                };
+                if current != Some(target) {
+                    let path = files[target].to_owned();
+                    self.show_file(path);
+                    self.files.reveal = true;
+                }
+            }
+        }
+    }
+
+    /// The files of the tree list that show: not in a closed directory.
+    fn visible_tree_files(&self) -> Vec<&str> {
+        let mut out = Vec::new();
+        let mut closed_at: Option<usize> = None;
+        for e in &self.files.tree {
+            if let Some(depth) = closed_at {
+                if e.depth > depth {
+                    continue;
+                }
+                closed_at = None;
+            }
+            if !e.is_dir {
+                out.push(e.path.as_str());
+            } else if !self.files.open_dirs.contains(&e.path) {
+                closed_at = Some(e.depth);
+            }
+        }
+        out
     }
 
     /// The entry of the patch list to highlight (`None` = "Comments"): the
