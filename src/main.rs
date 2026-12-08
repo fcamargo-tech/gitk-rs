@@ -89,6 +89,9 @@ fn main() -> ExitCode {
         .with_app_id(APP_ID)
         .with_inner_size(placement::DEFAULT_SIZE)
         .with_min_inner_size([500.0, 400.0]);
+    if let Some(icon) = ui::window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     // Under WSLg, gitk-rs draws the title bar: see `ui::title_bar`.
     let own_title_bar = ui::title_bar::wanted(|| {
         placement::stored::<settings::Prefs>(APP_ID, settings::Prefs::STORAGE_KEY)

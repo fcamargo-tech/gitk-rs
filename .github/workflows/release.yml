@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The icons are in Git LFS.
+          lfs: true
 
       - name: Check the tag against Cargo.toml
         run: |

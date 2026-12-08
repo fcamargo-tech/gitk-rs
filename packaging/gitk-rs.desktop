@@ -1,0 +1,15 @@
+[Desktop Entry]
+# gitk-rs browses the repository of the directory it is started in, so it is
+# not offered in menus (started from one, it would have none). The entry gives
+# the window, whose class is gitk-rs, its icon on the taskbar and in window
+# switchers, under WSLg too.
+Type=Application
+Name=gitk-rs
+GenericName=Git repository browser
+Comment=Browse the history of a git repository
+Exec=gitk-rs
+Icon=gitk-rs
+Terminal=false
+NoDisplay=true
+Categories=Development;RevisionControl;
+StartupWMClass=gitk-rs
