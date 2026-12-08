@@ -15,7 +15,8 @@ use crate::git::refs::{RefKind, RefLabel};
 use crate::graph::{Edge, RowGraph};
 use crate::settings::{Colors, format_date};
 use crate::ui::dialogs::{
-    BranchDialog, Confirm, ConfirmAction, PatchDialog, ResetDialog, TagDialog, WriteCommitDialog,
+    BranchDialog, Confirm, ConfirmAction, PatchDialog, ResetDialog, TagDialog,
+    WorktreeBranchDialog, WriteCommitDialog,
 };
 
 /// Scroll position, column layout and context-menu target of the list.
@@ -750,20 +751,35 @@ fn head_menu(app: &mut GitkApp, ui: &mut Ui) {
             .repo
             .run_text(["branch", "--merged", "HEAD", "--format=%(refname:short)"])
             .is_ok_and(|out| out.lines().any(|l| l == head));
-        let msg = if merged {
-            format!("Remove branch {head}?")
+        // git refuses to remove a branch that a worktree has checked out.
+        if let Some(worktree) = app.repo.worktree_of_branch(&head).ok().flatten() {
+            let changes = !worktree.missing
+                && app
+                    .repo
+                    .worktree_has_changes(&worktree.path)
+                    .unwrap_or(true);
+            app.dialogs.worktree_branch = Some(WorktreeBranchDialog::new(
+                head.clone(),
+                !merged,
+                worktree,
+                changes,
+            ));
         } else {
-            format!(
-                "The commits on branch {head} aren't on any other branch.\nReally delete branch {head}?"
-            )
-        };
-        app.dialogs.confirm = Some(Confirm::new(
-            msg,
-            ConfirmAction::DeleteBranch {
-                name: head.clone(),
-                force: !merged,
-            },
-        ));
+            let msg = if merged {
+                format!("Remove branch {head}?")
+            } else {
+                format!(
+                    "The commits on branch {head} aren't on any other branch.\nReally delete branch {head}?"
+                )
+            };
+            app.dialogs.confirm = Some(Confirm::new(
+                msg,
+                ConfirmAction::DeleteBranch {
+                    name: head.clone(),
+                    force: !merged,
+                },
+            ));
+        }
     }
     if ui.button("Copy branch name").clicked() {
         ui.close();

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1024 -1024 2048 2048" width="512" height="512">
+<title>gitk-rs</title>
+<defs>
+<path id="tooth" d="M143.5,-480 L99.79,-654.85 A20,20 0 0 0 80.38,-670 L-80.38,-670 A20,20 0 0 0 -99.79,-654.85 L-143.5,-480Z"/>
+<mask id="clear" maskUnits="userSpaceOnUse" x="-1024" y="-1024" width="2048" height="2048">
+<rect x="-1024" y="-1024" width="2048" height="2048" fill="#fff"/>
+<g transform="scale(1)">
+<g fill="none" stroke="#000" stroke-width="127" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-770,0 L-253.5,0"/><path d="M-253.5,0 C-80.96,-23.54 -120.5,-208 62.5,-208 L240.5,-208 C431.32,-208 374.96,0 592.5,0 L681.5,0"/><path d="M-253.5,0 C-80.96,23.54 -120.5,208 62.5,208 L240.5,208 C431.32,208 374.96,0 592.5,0 L681.5,0"/>
+</g>
+<path d="M-253.5,0 C-80.96,-23.54 -120.5,-208 62.5,-208 L240.5,-208 C431.32,-208 374.96,0 592.5,0 L681.5,0 L592.5,0 C374.96,0 431.32,208 240.5,208 L62.5,208 C-120.5,208 -80.96,23.54 -253.5,0Z" fill="#000"/>
+<g fill="#000"><circle cx="-588.5" cy="0" r="127.5"/><circle cx="-253.5" cy="0" r="127.5"/><circle cx="151.5" cy="-208" r="127.5"/><circle cx="151.5" cy="208" r="127.5"/><circle cx="681.5" cy="0" r="127.5"/></g>
+</g>
+</mask>
+</defs>
+<rect x="-954" y="-954" width="1908" height="1908" rx="380" fill="#68331f"/>
+<rect x="-936" y="-936" width="1872" height="1872" rx="362" fill="#16181c"/>
+<g transform="scale(1)">
+<g fill="#fe5618" mask="url(#clear)">
+<circle r="480" fill="none" stroke="#fe5618" stroke-width="134"/>
+<use href="#tooth" transform="rotate(0)"/><use href="#tooth" transform="rotate(45)"/><use href="#tooth" transform="rotate(135)"/><use href="#tooth" transform="rotate(180)"/><use href="#tooth" transform="rotate(225)"/><use href="#tooth" transform="rotate(315)"/>
+</g>
+<g fill="none" stroke="#fe5618" stroke-width="50" stroke-linejoin="round">
+<path d="M-770,0 L-253.5,0"/><path d="M-253.5,0 C-80.96,-23.54 -120.5,-208 62.5,-208 L240.5,-208 C431.32,-208 374.96,0 592.5,0 L681.5,0"/><path d="M-253.5,0 C-80.96,23.54 -120.5,208 62.5,208 L240.5,208 C431.32,208 374.96,0 592.5,0 L681.5,0"/>
+</g>
+<g fill="#16181c" stroke="#fe5618" stroke-width="50"><circle cx="-588.5" cy="0" r="64"/><circle cx="-253.5" cy="0" r="64"/><circle cx="151.5" cy="-208" r="64"/><circle cx="151.5" cy="208" r="64"/><circle cx="681.5" cy="0" r="64"/></g>
+</g>
+</svg>

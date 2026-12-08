@@ -101,6 +101,17 @@ pub fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
 }
 
+/// The window's icon: the 128-pixel one of those installed for the desktop.
+/// `None` if this build has none, as a checkout without Git LFS has the
+/// icon's LFS pointer file instead of the picture.
+#[must_use]
+pub fn window_icon() -> Option<egui::IconData> {
+    let png = include_bytes!("../../assets/icons/hicolor/128x128/apps/gitk-rs.png");
+    eframe::icon_data::from_png_bytes(png)
+        .inspect_err(|e| log::info!("no window icon: {e}"))
+        .ok()
+}
+
 /// gitk's "mainfont": the commit list.
 #[must_use]
 pub fn main_font(prefs: &Prefs) -> FontId {
@@ -219,8 +230,8 @@ impl eframe::App for GitkApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         self.window.observe_window(&viewport, pixels_per_point);
-        if self.window.minimize_on_close && viewport.close_requested() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        if self.window.hide_on_close && viewport.close_requested() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         }
         // egui's root `Ui` covers the rim too.
         let mut inside_rim;
@@ -284,6 +295,7 @@ impl eframe::App for GitkApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.cleanup();
+        crate::app::exit_soon();
     }
 }
 
@@ -347,4 +359,14 @@ fn panes(app: &mut GitkApp, ui: &mut egui::Ui, total: egui::Rect, forced: Option
     egui::CentralPanel::default()
         .frame(details)
         .show(ui, |ui| details_view::show(app, ui));
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_window_icon_is_a_picture() {
+        // It is not if the checkout lacks Git LFS (see `window_icon`).
+        let icon = super::window_icon().expect("the icon is a PNG: is Git LFS installed?");
+        assert_eq!((icon.width, icon.height), (128, 128));
+    }
 }

@@ -325,10 +325,12 @@ pub struct Tracker {
     /// The window has a clear rim, which resizes it and shows its shadow:
     /// see `ui::title_bar::RIM`.
     pub rim: bool,
-    /// Minimize the window as it closes. Under WSLg a closed window stays on
-    /// the screen, frozen, for about a second (whatever the application),
-    /// while a minimized one leaves it at once.
-    pub minimize_on_close: bool,
+    /// Hide (unmap) the window as it closes. Under WSLg a closed window stays
+    /// on the screen, frozen, for about a second (whatever the application),
+    /// while a hidden one leaves it at once. (Minimizing it did too, but left
+    /// its taskbar button behind for a while after gitk-rs had exited: with
+    /// several gitk-rs windows open, closing them seemed not to work.)
+    pub hide_on_close: bool,
 }
 
 impl Tracker {
@@ -346,7 +348,7 @@ impl Tracker {
             maximize: placement.filter(|p| p.maximized).map(|p| p.scale),
             undecorated: false,
             rim: false,
-            minimize_on_close: false,
+            hide_on_close: false,
         }
     }
 

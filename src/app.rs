@@ -33,7 +33,8 @@ use crate::placement::{self, Tracker};
 use crate::settings::Prefs;
 use crate::store::CommitStore;
 use crate::ui::commit_list::CommitListState;
-use crate::ui::dialogs::Dialogs;
+use crate::ui::dialogs::{Dialogs, UpdateDialog};
+use crate::update::{self, Version};
 use crate::view::{View, join_args, split_args};
 
 /// Results sent from background jobs to the UI thread.
@@ -92,6 +93,10 @@ pub enum Msg {
         what: String,
         commit: bool,
         result: git::Result<String>,
+    },
+    /// The newest release of gitk-rs (Help → Check for updates).
+    NewestRelease {
+        result: Result<Option<Version>, String>,
     },
 }
 
@@ -628,6 +633,12 @@ impl GitkApp {
                     commit,
                     result,
                 } => self.on_stage_op(&what, commit, result),
+                Msg::NewestRelease { result } => {
+                    // (Unless the dialog was closed meanwhile.)
+                    if let Some(dialog) = &mut self.dialogs.update {
+                        *dialog = UpdateDialog::Answered(result);
+                    }
+                }
             }
         }
         if let Some(t) = self.find_dirty
@@ -1437,6 +1448,48 @@ impl GitkApp {
         });
     }
 
+    /// Runs git commands one after the other, in the background, stopping at
+    /// the first that fails; then refreshes as `after` says.
+    pub fn run_git_steps(&mut self, what: &str, steps: Vec<Vec<String>>, after: After) {
+        let repo = Arc::clone(&self.repo);
+        let what = what.to_owned();
+        self.status = format!("{what}...");
+        self.jobs.spawn(move || {
+            let mut result = Ok(String::new());
+            for args in &steps {
+                result = repo.run_text(args);
+                if result.is_err() {
+                    break;
+                }
+            }
+            Msg::GitOp {
+                result,
+                what,
+                after,
+            }
+        });
+    }
+
+    /// Opens `url` in the web browser of the preferences, or the system's.
+    pub fn open_url(&mut self, url: &str) {
+        let browser = self.prefs.web_browser.trim();
+        if browser.is_empty() {
+            self.ctx().open_url(egui::OpenUrl::new_tab(url));
+        } else if let Err(e) = self.repo.spawn_detached(browser, [url]) {
+            self.error(format!("Error starting web browser: {e}"));
+        }
+    }
+
+    /// Help → Check for updates: asks GitHub in the background, and says
+    /// what it answers in a dialog.
+    pub fn check_for_updates(&mut self) {
+        self.dialogs.update = Some(UpdateDialog::Asking);
+        let repo = Arc::clone(&self.repo);
+        self.jobs.spawn(move || Msg::NewestRelease {
+            result: update::newest_release(&repo),
+        });
+    }
+
     /// "Copy commit reference".
     pub fn copy_reference(&mut self, id: Oid) {
         match self
@@ -1718,5 +1771,26 @@ impl GitkApp {
         if let Some(dir) = self.temp_dir.take() {
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+}
+
+/// How long gitk-rs may take to exit once its window has closed.
+const EXIT_GRACE: Duration = Duration::from_secs(5);
+
+/// Makes sure that gitk-rs exits soon after its window has closed (called
+/// then, with the state saved). What is left is teardown: the window, the
+/// OpenGL context, the clipboard (which on X11 is handed to the clipboard
+/// manager). If any of it stalls, gitk-rs exits anyway rather than linger
+/// without a window.
+pub fn exit_soon() {
+    let spawned = std::thread::Builder::new()
+        .name("exit-watchdog".into())
+        .spawn(|| {
+            std::thread::sleep(EXIT_GRACE);
+            log::warn!("still running {EXIT_GRACE:?} after the window closed: exiting");
+            std::process::exit(0);
+        });
+    if let Err(e) = spawned {
+        log::warn!("cannot watch the exit: {e}");
     }
 }

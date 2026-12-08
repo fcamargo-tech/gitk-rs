@@ -599,7 +599,7 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
     if let Some(action) = hunk_action {
         super::staging::run_hunk_action(app, action);
     }
-    follow(app, ui, click);
+    follow(app, click);
 
     // Copy (Ctrl-C) when nothing else has keyboard focus.
     if let Some(sel) = app.details.view.selection
@@ -621,7 +621,7 @@ fn document(app: &mut GitkApp, ui: &mut Ui) {
 }
 
 /// Follows a clicked commit link or URL.
-pub(super) fn follow(app: &mut GitkApp, ui: &Ui, click: Option<Click>) {
+pub(super) fn follow(app: &mut GitkApp, click: Option<Click>) {
     match click {
         Some(Click::Commit(id)) => {
             if !app.select_id(id, true) {
@@ -631,17 +631,8 @@ pub(super) fn follow(app: &mut GitkApp, ui: &Ui, click: Option<Click>) {
                 ));
             }
         }
-        Some(Click::Url(url)) => open_url(app, ui, &url),
+        Some(Click::Url(url)) => app.open_url(&url),
         None => {}
-    }
-}
-
-fn open_url(app: &mut GitkApp, ui: &Ui, url: &str) {
-    let browser = app.prefs.web_browser.trim();
-    if browser.is_empty() {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-    } else if let Err(e) = app.repo.spawn_detached(browser, [url]) {
-        app.error(format!("Error starting web browser: {e}"));
     }
 }
 

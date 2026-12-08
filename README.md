@@ -87,6 +87,8 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   reset HEAD branch (soft/mixed/hard), mark / return to mark / find
   descendant / compare with mark / diff against mark, revert.
   The branch label menu has check out, rename, remove and copy branch name.
+  Removing a branch that another worktree has checked out asks whether to
+  remove the worktree as well, or to keep it on a detached HEAD.
 - **Views**: the gitk view editor (refs, author/committer/message filters,
   pickaxe, dates, limit/skip, sort order, first parent, simple history, extra
   arguments, paths, argscmd). Views marked "Remember this view" are saved.
@@ -114,6 +116,9 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   places windows.
 - **Key bindings**: all of gitk's (Help → Key bindings), for example
   `p/n`, `j/k`, `z/x`, `b/f`, `Space`, `/`, `Ctrl-F`, `Ctrl-S`, `F5`, `F4`.
+- **Updates**: Help → Check for updates asks GitHub for the latest release
+  (with `git ls-remote`, anonymously over HTTPS) and links to its page. It
+  only runs when asked.
 
 ### Differences from gitk
 
@@ -129,7 +134,11 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
 ## Building
 
 gitk-rs needs Rust 1.100 or newer (edition 2024) and `git` on the `PATH` at
-run time.
+run time. The application icon's PNGs (`assets/icons/hicolor`) are in Git
+LFS: without `git lfs`, a checkout has pointer files instead, and gitk-rs
+builds without a window icon (and the icon test fails).
+`assets/icons/make-icons.py` draws the icon and renders the PNGs with
+[resvg](https://github.com/linebender/resvg).
 
 ```sh
 cargo build --release
@@ -223,9 +232,12 @@ Debian 11 and later. The Maintainer field comes from `DEB_MAINTAINER="Name
 <email>"`, or else from `git config user.name` and `user.email`. The package
 metadata is under `[package.metadata.deb]` in `Cargo.toml`.
 
-The package installs `/usr/bin/gitk-rs`, a man page and the documentation. It
-depends on git and the X11 and OpenGL libraries that the program loads at run
-time. It recommends the Wayland libraries and a cursor theme.
+The package installs `/usr/bin/gitk-rs`, a man page, the documentation, the
+icons in `/usr/share/icons/hicolor` and a desktop entry (hidden from
+application menus, as gitk-rs needs a repository to start in; it gives the
+window its name and icon in docks and task bars). It depends on git and the
+X11 and OpenGL libraries that the program loads at run time. It recommends
+the Wayland libraries and a cursor theme.
 
 It is a drop-in replacement for gitk (`Provides: gitk`):
 
@@ -245,7 +257,7 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 
 | Path | Contents |
 | --- | --- |
-| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees, staging and committing |
+| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees, worktrees, staging and committing |
 | `src/graph.rs` | Incremental lane layout with per-chunk checkpoints |
 | `src/store.rs` | Loaded commits, lookup by id and prefix, children |
 | `src/view.rs`, `src/cli.rs` | Views (saved `git log` argument sets) and command-line parsing |
@@ -257,7 +269,9 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 | `src/app.rs` | Application state, background jobs and all actions |
 | `src/app/staging.rs` | The staging view's state and actions |
 | `src/ui/` | egui rendering: commit list, toolbars, details view (unified and side by side), file list, staging view, menus, the WSLg title bar, keys, the shared dialog frame and the dialogs |
-| `packaging/` | Debian packaging: build image, copyright file, man page |
+| `src/update.rs` | Help → Check for updates: the newest release on GitHub |
+| `packaging/` | Debian packaging: build image, copyright file, man page, desktop entry |
+| `assets/icons/` | The application icon: `make-icons.py` draws it as SVG and renders the PNGs of the hicolor sizes (Git LFS) |
 
 Background work (log loading, diffs, near tags, git find, git commands) runs on
 threads and reports to the UI thread through a channel. A newer request
