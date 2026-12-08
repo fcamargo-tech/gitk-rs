@@ -129,7 +129,7 @@ fn main() -> ExitCode {
     tracker.rim = rim;
     #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
     {
-        tracker.minimize_on_close = backend::is_wslg() && backend::uses_x11();
+        tracker.hide_on_close = backend::is_wslg() && backend::uses_x11();
     }
 
     let options = eframe::NativeOptions {

@@ -1720,3 +1720,24 @@ impl GitkApp {
         }
     }
 }
+
+/// How long gitk-rs may take to exit once its window has closed.
+const EXIT_GRACE: Duration = Duration::from_secs(5);
+
+/// Makes sure that gitk-rs exits soon after its window has closed (called
+/// then, with the state saved). What is left is teardown: the window, the
+/// OpenGL context, the clipboard (which on X11 is handed to the clipboard
+/// manager). If any of it stalls, gitk-rs exits anyway rather than linger
+/// without a window.
+pub fn exit_soon() {
+    let spawned = std::thread::Builder::new()
+        .name("exit-watchdog".into())
+        .spawn(|| {
+            std::thread::sleep(EXIT_GRACE);
+            log::warn!("still running {EXIT_GRACE:?} after the window closed: exiting");
+            std::process::exit(0);
+        });
+    if let Err(e) = spawned {
+        log::warn!("cannot watch the exit: {e}");
+    }
+}

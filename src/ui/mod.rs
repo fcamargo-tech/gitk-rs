@@ -219,8 +219,8 @@ impl eframe::App for GitkApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         self.window.observe_window(&viewport, pixels_per_point);
-        if self.window.minimize_on_close && viewport.close_requested() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        if self.window.hide_on_close && viewport.close_requested() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         }
         // egui's root `Ui` covers the rim too.
         let mut inside_rim;
@@ -284,6 +284,7 @@ impl eframe::App for GitkApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.cleanup();
+        crate::app::exit_soon();
     }
 }
 
