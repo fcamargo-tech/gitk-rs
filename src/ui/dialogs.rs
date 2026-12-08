@@ -7,6 +7,7 @@ use super::dialog::{self, Dialog, Footer, Icon, Outcome, Width};
 use crate::app::{After, GitkApp};
 use crate::git::Oid;
 use crate::git::refs::RefKind;
+use crate::git::worktree::Worktree;
 use crate::settings::{Colors, Prefs, Theme};
 use crate::store::CommitStore;
 use crate::update::Version;
@@ -260,6 +261,46 @@ impl Confirm {
     }
 }
 
+/// Removing a branch that a worktree has checked out (git refuses to
+/// remove it): the worktree goes too, or lets go of the branch.
+#[derive(Debug)]
+pub struct WorktreeBranchDialog {
+    branch: String,
+    /// Its commits are on no other branch (`git branch -D`).
+    force: bool,
+    worktree: Worktree,
+    /// The worktree has changes that removing it would lose.
+    changes: bool,
+}
+
+impl WorktreeBranchDialog {
+    #[must_use]
+    pub fn new(branch: String, force: bool, worktree: Worktree, changes: bool) -> Self {
+        Self {
+            branch,
+            force,
+            worktree,
+            changes,
+        }
+    }
+
+    /// Why the worktree cannot be removed, if it cannot.
+    fn cannot_remove(&self) -> Option<String> {
+        if self.worktree.main {
+            Some("The main worktree cannot be removed.".into())
+        } else {
+            self.worktree.locked.as_ref().map(|reason| {
+                let why = if reason.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({reason})")
+                };
+                format!("The worktree is locked{why}: unlock it to remove it.")
+            })
+        }
+    }
+}
+
 /// Help → Check for updates.
 #[derive(Debug)]
 pub enum UpdateDialog {
@@ -284,6 +325,7 @@ pub struct Dialogs {
     pub reset: Option<ResetDialog>,
     pub refs: Option<RefsDialog>,
     pub confirm: Option<Confirm>,
+    pub worktree_branch: Option<WorktreeBranchDialog>,
     pub update: Option<UpdateDialog>,
     pub error: Option<String>,
 }
@@ -302,6 +344,7 @@ impl Dialogs {
             || self.write_commit.is_some()
             || self.reset.is_some()
             || self.confirm.is_some()
+            || self.worktree_branch.is_some()
             || self.update.is_some()
             || self.error.is_some()
     }
@@ -321,6 +364,7 @@ pub fn show(app: &mut GitkApp, ctx: &Context) {
     write_commit_dialog(app, ctx);
     reset_dialog(app, ctx);
     confirm_dialog(app, ctx);
+    worktree_branch_dialog(app, ctx);
     update_dialog(app, ctx);
     error_dialog(app, ctx);
 }
@@ -1318,6 +1362,122 @@ fn confirm_dialog(app: &mut GitkApp, ctx: &Context) {
         ConfirmAction::DiscardFiles(paths) => app.discard_files_now(&paths),
         ConfirmAction::DiscardPatch(patch) => app.discard_patch(patch),
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WorktreeAction {
+    /// Detach the worktree's HEAD, and remove the branch only.
+    KeepWorktree,
+    RemoveBoth,
+}
+
+fn worktree_branch_dialog(app: &mut GitkApp, ctx: &Context) {
+    let Some(d) = &app.dialogs.worktree_branch else {
+        return;
+    };
+    let wt = &d.worktree;
+    let path = wt.path.display().to_string();
+    let loses_data = d.force || d.changes;
+    let cannot_remove = d.cannot_remove();
+    let icon = if loses_data {
+        Icon::Warning
+    } else {
+        Icon::Question
+    };
+    let outcome = Dialog::modal("worktree-branch", "Remove branch")
+        .icon(icon)
+        .width(Width::Wide)
+        .show(ctx, |ui, f| {
+            ui.label(format!(
+                "Branch {} is checked out in the worktree at",
+                d.branch
+            ));
+            dialog::value(ui, &path);
+            ui.add_space(4.0);
+            if wt.missing {
+                dialog::note(
+                    ui,
+                    "Its directory is gone: only git's record of it is left.",
+                );
+            }
+            if d.changes {
+                dialog::problem(
+                    ui,
+                    "It has uncommitted changes or untracked files, which removing it loses.",
+                );
+            }
+            if d.force {
+                dialog::problem(
+                    ui,
+                    &format!(
+                        "The commits on branch {} aren't on any other branch.",
+                        d.branch
+                    ),
+                );
+            }
+            if let Some(why) = &cannot_remove {
+                dialog::note(ui, why);
+            }
+            ui.add_space(4.0);
+            ui.label(if cannot_remove.is_some() {
+                "Remove the branch, and keep the worktree on its commit?"
+            } else {
+                "Remove the worktree as well?"
+            });
+
+            f.cancel("Cancel");
+            // With a worktree that cannot go, removing the branch alone is
+            // the dialog's action.
+            let keep = if cannot_remove.is_none() {
+                f.secondary("Remove branch only", WorktreeAction::KeepWorktree)
+            } else if d.force {
+                f.destructive("Remove branch", WorktreeAction::KeepWorktree)
+            } else {
+                f.primary("Remove branch", WorktreeAction::KeepWorktree)
+            };
+            keep.hint("The worktree stays, on a detached HEAD at the branch's commit")
+                .enabled(!wt.missing)
+                .disabled_hint("The worktree's directory is gone");
+            if cannot_remove.is_none() {
+                let both = "Remove branch and worktree";
+                if loses_data {
+                    f.destructive(both, WorktreeAction::RemoveBoth);
+                } else {
+                    f.primary(both, WorktreeAction::RemoveBoth);
+                }
+            }
+        });
+    let Some(outcome) = outcome else { return };
+    let Some(d) = app.dialogs.worktree_branch.take() else {
+        return;
+    };
+    let Outcome::Action(action) = outcome else {
+        return;
+    };
+    let path = d.worktree.path.display().to_string();
+    let remove_branch = vec![
+        "branch".into(),
+        if d.force { "-D" } else { "-d" }.into(),
+        d.branch.clone(),
+    ];
+    let (what, first) = match action {
+        WorktreeAction::KeepWorktree => (
+            format!("Removing branch {}", d.branch),
+            vec!["-C".into(), path, "checkout".into(), "--detach".into()],
+        ),
+        WorktreeAction::RemoveBoth => {
+            let mut remove = vec!["worktree".into(), "remove".into()];
+            if d.changes {
+                remove.push("--force".into());
+            }
+            remove.push(path);
+            (
+                format!("Removing branch {} and its worktree", d.branch),
+                remove,
+            )
+        }
+    };
+    app.run_git_steps(&what, vec![first, remove_branch], After::Update);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

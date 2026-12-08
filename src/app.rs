@@ -1448,6 +1448,28 @@ impl GitkApp {
         });
     }
 
+    /// Runs git commands one after the other, in the background, stopping at
+    /// the first that fails; then refreshes as `after` says.
+    pub fn run_git_steps(&mut self, what: &str, steps: Vec<Vec<String>>, after: After) {
+        let repo = Arc::clone(&self.repo);
+        let what = what.to_owned();
+        self.status = format!("{what}...");
+        self.jobs.spawn(move || {
+            let mut result = Ok(String::new());
+            for args in &steps {
+                result = repo.run_text(args);
+                if result.is_err() {
+                    break;
+                }
+            }
+            Msg::GitOp {
+                result,
+                what,
+                after,
+            }
+        });
+    }
+
     /// Opens `url` in the web browser of the preferences, or the system's.
     pub fn open_url(&mut self, url: &str) {
         let browser = self.prefs.web_browser.trim();

@@ -87,6 +87,8 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   reset HEAD branch (soft/mixed/hard), mark / return to mark / find
   descendant / compare with mark / diff against mark, revert.
   The branch label menu has check out, rename, remove and copy branch name.
+  Removing a branch that another worktree has checked out asks whether to
+  remove the worktree as well, or to keep it on a detached HEAD.
 - **Views**: the gitk view editor (refs, author/committer/message filters,
   pickaxe, dates, limit/skip, sort order, first parent, simple history, extra
   arguments, paths, argscmd). Views marked "Remember this view" are saved.
@@ -255,7 +257,7 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 
 | Path | Contents |
 | --- | --- |
-| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees, staging and committing |
+| `src/git/` | `git` process wrapper (`Repo`), object ids, raw commit parsing, refs and near tags, the streaming log loader, diff command lines and parser, trees, worktrees, staging and committing |
 | `src/graph.rs` | Incremental lane layout with per-chunk checkpoints |
 | `src/store.rs` | Loaded commits, lookup by id and prefix, children |
 | `src/view.rs`, `src/cli.rs` | Views (saved `git log` argument sets) and command-line parsing |

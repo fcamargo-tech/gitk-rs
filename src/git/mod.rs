@@ -11,6 +11,7 @@ pub mod oid;
 pub mod refs;
 pub mod stage;
 pub mod tree;
+pub mod worktree;
 
 use std::ffi::OsStr;
 use std::io;
