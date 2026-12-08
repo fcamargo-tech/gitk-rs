@@ -120,6 +120,9 @@ pub fn show(app: &mut GitkApp, ui: &mut Ui) {
                 if item(ui, "Key bindings", "") {
                     app.dialogs.keys = true;
                 }
+                if item(ui, "Check for updates...", "") {
+                    app.check_for_updates();
+                }
             });
             if app.window.undecorated {
                 let title = format!("gitk: {}", app.repo.display_name());

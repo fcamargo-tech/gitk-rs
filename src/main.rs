@@ -16,6 +16,7 @@ mod settings;
 mod split;
 mod store;
 mod ui;
+mod update;
 mod view;
 
 use std::process::ExitCode;

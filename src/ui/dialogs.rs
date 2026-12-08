@@ -9,6 +9,7 @@ use crate::git::Oid;
 use crate::git::refs::RefKind;
 use crate::settings::{Colors, Prefs, Theme};
 use crate::store::CommitStore;
+use crate::update::Version;
 use crate::view::{View, split_args};
 
 /// Which preferences tab is shown.
@@ -259,6 +260,15 @@ impl Confirm {
     }
 }
 
+/// Help → Check for updates.
+#[derive(Debug)]
+pub enum UpdateDialog {
+    /// Waiting for GitHub's answer.
+    Asking,
+    /// The newest release, or why asking failed.
+    Answered(Result<Option<Version>, String>),
+}
+
 /// All open dialogs.
 #[derive(Debug, Default)]
 pub struct Dialogs {
@@ -274,6 +284,7 @@ pub struct Dialogs {
     pub reset: Option<ResetDialog>,
     pub refs: Option<RefsDialog>,
     pub confirm: Option<Confirm>,
+    pub update: Option<UpdateDialog>,
     pub error: Option<String>,
 }
 
@@ -291,6 +302,7 @@ impl Dialogs {
             || self.write_commit.is_some()
             || self.reset.is_some()
             || self.confirm.is_some()
+            || self.update.is_some()
             || self.error.is_some()
     }
 }
@@ -309,6 +321,7 @@ pub fn show(app: &mut GitkApp, ctx: &Context) {
     write_commit_dialog(app, ctx);
     reset_dialog(app, ctx);
     confirm_dialog(app, ctx);
+    update_dialog(app, ctx);
     error_dialog(app, ctx);
 }
 
@@ -1304,6 +1317,62 @@ fn confirm_dialog(app: &mut GitkApp, ctx: &Context) {
         ),
         ConfirmAction::DiscardFiles(paths) => app.discard_files_now(&paths),
         ConfirmAction::DiscardPatch(patch) => app.discard_patch(patch),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UpdateAction {
+    Close,
+    Open(Version),
+    Retry,
+}
+
+fn update_dialog(app: &mut GitkApp, ctx: &Context) {
+    let Some(state) = &app.dialogs.update else {
+        return;
+    };
+    let current = Version::current();
+    let outcome = Dialog::modal("update", "Check for updates")
+        .width(Width::Narrow)
+        .show(ctx, |ui, f| match state {
+            UpdateDialog::Asking => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Asking GitHub for the latest release…");
+                });
+                f.cancel("Cancel");
+            }
+            UpdateDialog::Answered(Result::Ok(Some(newest))) if *newest > current => {
+                ui.label(format!("gitk-rs {newest} is available."));
+                dialog::note(ui, &format!("This is gitk-rs {current}."));
+                f.cancel("Close");
+                f.primary("Open the release page", UpdateAction::Open(*newest));
+            }
+            UpdateDialog::Answered(Result::Ok(newest)) => {
+                ui.label(match newest {
+                    Some(newest) if *newest < current => format!(
+                        "This gitk-rs, {current}, is newer than the latest release, {newest}."
+                    ),
+                    Some(_) => format!("gitk-rs {current} is the latest release."),
+                    None => "GitHub lists no releases of gitk-rs.".into(),
+                });
+                f.primary("Close", UpdateAction::Close);
+            }
+            UpdateDialog::Answered(Err(e)) => {
+                ui.label("Cannot ask GitHub for the latest release:");
+                dialog::note(ui, e);
+                f.leading("Try again", UpdateAction::Retry);
+                f.primary("Close", UpdateAction::Close);
+            }
+        });
+    match outcome {
+        None => {}
+        Some(Outcome::Action(UpdateAction::Open(version))) => {
+            app.dialogs.update = None;
+            app.open_url(&version.page());
+        }
+        Some(Outcome::Action(UpdateAction::Retry)) => app.check_for_updates(),
+        Some(Outcome::Action(UpdateAction::Close) | Outcome::Cancel) => app.dialogs.update = None,
     }
 }
 

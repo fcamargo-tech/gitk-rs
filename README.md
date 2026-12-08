@@ -114,6 +114,9 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   places windows.
 - **Key bindings**: all of gitk's (Help → Key bindings), for example
   `p/n`, `j/k`, `z/x`, `b/f`, `Space`, `/`, `Ctrl-F`, `Ctrl-S`, `F5`, `F4`.
+- **Updates**: Help → Check for updates asks GitHub for the latest release
+  (with `git ls-remote`, anonymously over HTTPS) and links to its page. It
+  only runs when asked.
 
 ### Differences from gitk
 
@@ -264,6 +267,7 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 | `src/app.rs` | Application state, background jobs and all actions |
 | `src/app/staging.rs` | The staging view's state and actions |
 | `src/ui/` | egui rendering: commit list, toolbars, details view (unified and side by side), file list, staging view, menus, the WSLg title bar, keys, the shared dialog frame and the dialogs |
+| `src/update.rs` | Help → Check for updates: the newest release on GitHub |
 | `packaging/` | Debian packaging: build image, copyright file, man page, desktop entry |
 | `assets/icons/` | The application icon: `make-icons.py` draws it as SVG and renders the PNGs of the hicolor sizes (Git LFS) |
 

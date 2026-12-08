@@ -769,7 +769,7 @@ pub fn document(app: &mut GitkApp, ui: &mut Ui) {
     if let Some(action) = hunk_action {
         super::staging::run_hunk_action(app, action);
     }
-    details_view::follow(app, ui, click);
+    details_view::follow(app, click);
 
     // Copy (Ctrl-C) when nothing else has keyboard focus.
     if let Some(sel) = app.details.view.split_sel.filter(|s| !s.is_empty())
