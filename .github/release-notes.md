@@ -17,6 +17,8 @@ The package is a drop-in replacement for gitk. `gitk` opens gitk-rs, including f
 
 For 64-bit Windows 10 or later, with [Git for Windows](https://git-scm.com/download/win): download and run [@SETUP@](https://github.com/@REPOSITORY@/releases/download/@TAG@/@SETUP@). It installs gitk-rs for your user, without administrator rights. Then run `gitk-rs` in a terminal in a repository (a terminal opened after the installation), choose "Open gitk-rs here" in a folder's menu in Explorer, or start gitk-rs from the Start menu and choose a repository.
 
+To have `gitk` open gitk-rs too, in terminals, Git Bash and git gui, select "Use gitk-rs as gitk" in the installer. It keeps Git's gitk as `gitk-tcl`, and may ask for administrator rights. Run the installer again after updating Git for Windows.
+
 The installer is not signed, so Windows may warn that it comes from an unknown publisher: choose "More info", then "Run anyway". Uninstall gitk-rs in Settings > Apps.
 
 ## Checksums
