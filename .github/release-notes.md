@@ -2,6 +2,8 @@ gitk-rs is a Rust rewrite of [gitk](https://git-scm.com/docs/gitk), the git repo
 
 ## Install
 
+### Debian and Ubuntu
+
 For Ubuntu 20.04 or later and Debian 11 or later, on amd64:
 
 ```sh
@@ -11,10 +13,17 @@ sudo apt install ./@DEB@
 
 The package is a drop-in replacement for gitk. `gitk` opens gitk-rs, including from `git bisect visualize` and git gui. If the Tcl/Tk `gitk` package is installed, it is kept as `gitk-tcl`. Removing gitk-rs puts it back as `gitk`.
 
-## Checksum
+### Windows
+
+For 64-bit Windows 10 or later, with [Git for Windows](https://git-scm.com/download/win): download and run [@SETUP@](https://github.com/@REPOSITORY@/releases/download/@TAG@/@SETUP@). It installs gitk-rs for your user, without administrator rights. Then run `gitk-rs` in a terminal in a repository (a terminal opened after the installation), choose "Open gitk-rs here" in a folder's menu in Explorer, or start gitk-rs from the Start menu and choose a repository.
+
+The installer is not signed, so Windows may warn that it comes from an unknown publisher: choose "More info", then "Run anyway". Uninstall gitk-rs in Settings > Apps.
+
+## Checksums
 
 ```
 @SHA256@  @DEB@
+@SETUP_SHA256@  @SETUP@
 ```
 
-Check it with `sha256sum -c @DEB@.sha256`.
+Check them with `sha256sum -c <file>.sha256`.
