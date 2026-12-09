@@ -276,8 +276,7 @@ Windows 10 or later).
 The installer needs 64-bit Windows 10 or later, and warns if `git` is not on
 the `PATH` ([Git for Windows](https://git-scm.com/download/win) puts it
 there). It installs for the current user, without administrator rights, in
-`%LOCALAPPDATA%\Programs\gitk-rs`. Its optional parts, all selected by
-default, are:
+`%LOCALAPPDATA%\Programs\gitk-rs`. Its optional parts are:
 
 - a Start menu shortcut. Started without a console, gitk-rs asks for a
   repository with a folder chooser, and shows its messages in message boxes;
@@ -285,7 +284,32 @@ default, are:
   background (on Windows 11, under "Show more options"). It runs
   `gitk-rs.exe --cd=<folder>`;
 - the program's folder on the user's `PATH`, so that `gitk-rs` works in
-  terminals opened after the installation.
+  terminals opened after the installation;
+- "Use gitk-rs as gitk", which makes Git for Windows' gitk start gitk-rs:
+  `gitk` in cmd, PowerShell and Git Bash, `git bisect visualize`, and git
+  gui's "Visualize … History" and blame "Show History Context".
+
+All but the last are selected by default. An installation selects "Use
+gitk-rs as gitk" if the one before had it; a silent installation (`/S`)
+selects it with `/GITK`.
+
+Git for Windows has gitk as a Tcl script, `ucrt64\bin\gitk` in its folder
+(`mingw64\bin\gitk` in older versions). Git Bash runs it by name, and Git's
+`cmd\gitk.exe` and git gui run it with wish. "Use gitk-rs as gitk" moves it
+to `gitk-tcl`, beside it, and writes in its place a script that starts
+gitk-rs (`packaging/windows/gitk`, which, like the Debian package's, is both a
+shell script and a Tcl script). So the original stays available, as
+`gitk-tcl` in Git Bash. Started this way, gitk-rs shows its messages in
+message boxes, as when started from Explorer, and `gitk` gives the prompt
+back at once (Git's `gitk.exe` does not wait).
+
+- Git for Windows installed for all users, in Program Files, can only be
+  changed with administrator rights: the installer asks for them (a UAC
+  prompt). If they are refused, gitk is left as it was.
+- Updating Git for Windows puts its gitk back. Run the gitk-rs installer
+  again afterwards.
+- Uninstalling gitk-rs, or installing it again without that part, puts Git's
+  gitk back.
 
 Uninstall gitk-rs in Settings → Apps. The preferences and views, in
 `%APPDATA%\gitk-rs`, are kept.

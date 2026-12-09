@@ -1314,6 +1314,7 @@ dependencies = [
  "smallvec",
  "tempfile",
  "thiserror 2.0.21",
+ "winapi-util",
  "winit",
  "winresource",
  "x11rb",

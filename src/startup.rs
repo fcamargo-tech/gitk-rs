@@ -4,23 +4,27 @@
 //!
 //! On Windows, gitk-rs.exe, a GUI program, has neither output when started
 //! from Explorer or the Start menu, or as `gitk-rs.exe` in cmd or
-//! PowerShell, which give a GUI program no handles to their console. It
-//! then shows those in message boxes, and asks for a repository when it is
-//! not started in one.
+//! PowerShell, which give a GUI program no handles to their console. Started
+//! by wish (as `gitk`, see packaging/windows/gitk), its outputs are the NUL
+//! device, which nobody reads. It then shows those in message boxes, and
+//! asks for a repository when it is not started in one.
 
 use std::io::Write as _;
 use std::path::Path;
 
 use crate::git::Repo;
 
-/// Whether gitk-rs has a standard error to write to. gitk-rs.exe, a GUI
-/// program, has none when started from Explorer, the Start menu or a
-/// console.
+/// Whether gitk-rs has a standard error to write to that someone reads.
+/// gitk-rs.exe, a GUI program, has none when started from Explorer, the
+/// Start menu or a console. Started by wish, it has the NUL device, and no
+/// console to read from either (unlike with `2>NUL` in a terminal).
 #[cfg(windows)]
 #[must_use]
 pub fn has_output() -> bool {
     use std::os::windows::io::AsRawHandle as _;
-    !std::io::stderr().as_raw_handle().is_null()
+    let stderr = std::io::stderr();
+    !stderr.as_raw_handle().is_null()
+        && (!windows::is_nul(&stderr) || windows::is_console(std::io::stdin()))
 }
 
 /// Shows `text`, such as the usage.
@@ -83,11 +87,23 @@ mod windows {
     use std::path::Path;
 
     use rfd::MessageLevel;
+    use winapi_util::{AsHandleRef, console, file};
 
     use crate::git::{GitError, Repo};
 
     /// Where Git for Windows is downloaded from.
     const GIT_DOWNLOAD: &str = "https://git-scm.com/download/win";
+
+    /// Whether `handle` is the NUL device, which Tcl's `exec` gives a
+    /// program when it has no output of its own to pass on. NUL is a
+    /// character device, as a console is, but has no console mode.
+    pub fn is_nul(handle: impl AsHandleRef) -> bool {
+        file::typ(&handle).is_ok_and(|t| t.is_char()) && !is_console(&handle)
+    }
+
+    pub fn is_console(handle: impl AsHandleRef) -> bool {
+        console::mode(&handle).is_ok()
+    }
 
     pub fn message_box(level: MessageLevel, text: &str) {
         rfd::MessageDialog::new()
@@ -128,6 +144,29 @@ mod windows {
                 ),
             }
             dir = chosen;
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::fs::{File, OpenOptions};
+        use std::os::windows::io::OwnedHandle;
+
+        use super::*;
+
+        #[test]
+        fn nul_is_nul() {
+            let nul = OpenOptions::new().write(true).open("NUL").unwrap();
+            assert!(is_nul(&nul));
+            assert!(!is_console(&nul));
+        }
+
+        #[test]
+        fn files_and_pipes_are_not_nul() {
+            let file = tempfile::tempfile().unwrap();
+            assert!(!is_nul(&file));
+            let (_reader, writer) = std::io::pipe().unwrap();
+            assert!(!is_nul(File::from(OwnedHandle::from(writer))));
         }
     }
 }

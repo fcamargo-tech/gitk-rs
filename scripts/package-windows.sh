@@ -48,7 +48,8 @@ build() {
     # Notepad and the installer's license page want CRLF line ends.
     sed 's/$/\r/' LICENSE > "$stage/LICENSE.txt"
     sed 's/$/\r/' assets/fonts/LICENSE-DejaVu.txt > "$stage/LICENSE-DejaVu.txt"
-    cp README.md assets/icons/gitk-rs.ico packaging/windows/path.ps1 "$stage/"
+    cp README.md assets/icons/gitk-rs.ico packaging/windows/path.ps1 \
+        packaging/windows/gitk.ps1 packaging/windows/gitk "$stage/"
     # VIProductVersion wants four numbers: 1.2.3-rc1 gives 1.2.3.0.
     makensis -V2 -NOCD \
         -DVERSION="$version" -DVERSION4="${version%%-*}.0" \
