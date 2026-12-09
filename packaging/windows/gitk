@@ -1,0 +1,19 @@
+#!/bin/sh
+# gitk, provided by gitk-rs. Git's own gitk, the Tcl/Tk one, is gitk-tcl.
+#
+# The gitk-rs installer wrote this file over Git for Windows' gitk, which it
+# moved to gitk-tcl, beside this file (see packaging/windows/gitk.ps1 in
+# gitk-rs). Uninstalling gitk-rs puts it back. So does updating Git for
+# Windows: run the gitk-rs installer again to replace it again.
+#
+# Like the original gitk, this file is both a shell script and a Tcl script:
+# Git Bash runs it as a shell script, and Git's gitk.exe and git gui run it
+# with wish ("wish gitk -- ..."). The installer fills in where gitk-rs is.
+# Tcl continues this comment on the next line \
+exec @SH_GITK_RS@ "$@"
+
+# Started by wish, gitk-rs has the NUL device as its output, so it shows its
+# messages in message boxes.
+catch {wm withdraw .}
+exec @TCL_GITK_RS@ {*}$argv &
+exit 0

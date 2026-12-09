@@ -12,10 +12,12 @@
 ;                    terminals run (see src/detach/windows.rs)
 ;
 ; with a Start menu shortcut, "Open gitk-rs here" in Explorer's menus of
-; folders, bin on the user's PATH (the last three optional), and an entry in
-; Settings > Apps to uninstall it. The silent install (/S, and /D=<dir> for
-; another folder) has all of them. Uninstalling keeps the settings, in
-; %APPDATA%\gitk-rs.
+; folders, bin on the user's PATH, and an entry in Settings > Apps to
+; uninstall it. The last three are optional, and so is replacing gitk: Git
+; for Windows' gitk then starts gitk-rs (see gitk.ps1). The silent install
+; (/S, and /D=<dir> for another folder) has all of them but gitk, which /GITK
+; adds. An installation selects gitk if the one before had it. Uninstalling
+; puts Git's gitk back, and keeps the settings, in %APPDATA%\gitk-rs.
 
 Unicode true
 ManifestDPIAware true
@@ -96,6 +98,18 @@ VIAddVersionKey "LegalCopyright" "2026 ${PUBLISHER}. GPL-2.0-or-later."
   System::Call 'user32::SendMessageTimeout(p ${HWND_BROADCAST}, i ${WM_SETTINGCHANGE}, p 0, t "Environment", i ${SMTO_ABORTIFHUNG}, i 5000, *p .r0)'
 !macroend
 
+; Makes Git for Windows' gitk start gitk-rs (ACTION: replace), or puts Git's
+; gitk back (restore), with gitk.ps1, leaving its exit status in $0. It asks
+; for administrator rights (a UAC prompt) when Git for Windows is installed
+; for all users, and changes nothing if they are refused.
+!macro Gitk ACTION
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\gitk.ps1" "${STAGE}/gitk.ps1"
+  File "/oname=$PLUGINSDIR\gitk" "${STAGE}/gitk"
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\gitk.ps1" ${ACTION} -Program "$INSTDIR\bin\gitk-rs.exe" -Template "$PLUGINSDIR\gitk"'
+  Pop $0
+!macroend
+
 !macro RemoveMenu
   DeleteRegKey HKCU "${MENU_KEY}"
   DeleteRegKey HKCU "${BACKGROUND_MENU_KEY}"
@@ -118,6 +132,7 @@ Function .onInit
       Install gitk-rs now?" /SD IDOK IDOK +2
     Abort
   ${EndIf}
+  Call SelectGitk
 FunctionEnd
 
 Function un.onInit
@@ -175,6 +190,20 @@ Section "Add gitk-rs to the PATH" SecPath
   !insertmacro Path add
 SectionEnd
 
+Section /o "Use gitk-rs as gitk" SecGitk
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "ReplaceGitk" 1
+  !insertmacro Gitk replace
+  ${If} $0 == 2
+    MessageBox MB_OK|MB_ICONEXCLAMATION "gitk was not replaced: Git for Windows was not found.$\r$\n$\r$\n\
+      Install it (${GIT_DOWNLOAD}), then run this installer again." /SD IDOK
+  ${ElseIf} $0 == 3
+    MessageBox MB_OK|MB_ICONEXCLAMATION "gitk was not replaced: Git for Windows is installed for all users, \
+      and changing it needs administrator rights." /SD IDOK
+  ${ElseIf} $0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "gitk could not be replaced ($0): Show details says why." /SD IDOK
+  ${EndIf}
+SectionEnd
+
 ; Takes out what an earlier installation added and this one does not.
 Section "-Clean up"
   ${IfNot} ${SectionIsSelected} ${SecShortcut}
@@ -186,16 +215,44 @@ Section "-Clean up"
   ${IfNot} ${SectionIsSelected} ${SecPath}
     !insertmacro Path remove
   ${EndIf}
+  ${IfNot} ${SectionIsSelected} ${SecGitk}
+    WriteRegDWORD HKCU "${UNINSTALL_KEY}" "ReplaceGitk" 0
+    !insertmacro Gitk restore
+    ${If} $0 != 0
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Git's gitk could not be put back ($0): Show details says why." /SD IDOK
+    ${EndIf}
+  ${EndIf}
 SectionEnd
+
+; Selects "Use gitk-rs as gitk" if the installation before had it, or for
+; the option /GITK. (After the sections, whose numbers it needs.)
+Function SelectGitk
+  ReadRegDWORD $0 HKCU "${UNINSTALL_KEY}" "ReplaceGitk"
+  ${GetParameters} $1
+  ClearErrors
+  ${GetOptions} $1 "/GITK" $2
+  ${If} $0 == 1
+  ${OrIfNot} ${Errors}
+    !insertmacro SelectSection ${SecGitk}
+  ${EndIf}
+FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecProgram} "gitk-rs itself."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecShortcut} "Start gitk-rs from the Start menu, choosing a repository."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMenu} "Open the repository of a folder from its menu in Explorer."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPath} "Run gitk-rs in a terminal, by name."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecGitk} "Make gitk, and git gui's history views, open gitk-rs. Git's gitk stays, as gitk-tcl. May ask for administrator rights."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
+  ; First: the gitk that replace wrote cannot start gitk-rs once it is gone.
+  !insertmacro Gitk restore
+  ${If} $0 != 0
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "Git's gitk could not be put back ($0): Show details says why. \
+      Without gitk-rs, gitk would not start.$\r$\n$\r$\nUninstall gitk-rs anyway?" /SD IDOK IDOK +2
+    Abort
+  ${EndIf}
   !insertmacro Path remove
   !insertmacro RemoveMenu
   Delete "${SHORTCUT}"

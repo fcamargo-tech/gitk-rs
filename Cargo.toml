@@ -38,9 +38,11 @@ winit = { version = "0.30", default-features = false, features = ["rwh_06", "way
 x11rb = { version = "0.13", default-features = false, features = ["randr"] }
 
 # Message boxes, and the folder chooser that asks for a repository, for
-# gitk-rs.exe started without a console (see src/startup.rs).
+# gitk-rs.exe started without a console (see src/startup.rs). winapi-util
+# tells the NUL device from a console or a pipe, without unsafe code.
 [target.'cfg(windows)'.dependencies]
 rfd = { version = "0.18", default-features = false }
+winapi-util = "0.1.11"
 
 # The Windows program's icon, version information and manifest (build.rs).
 [build-dependencies]
