@@ -37,6 +37,15 @@ winit = { version = "0.30", default-features = false, features = ["rwh_06", "way
 # Monitors and the focused window, to open the window on the right monitor.
 x11rb = { version = "0.13", default-features = false, features = ["randr"] }
 
+# Message boxes, and the folder chooser that asks for a repository, for
+# gitk-rs.exe started without a console (see src/startup.rs).
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.18", default-features = false }
+
+# The Windows program's icon, version information and manifest (build.rs).
+[build-dependencies]
+winresource = { version = "0.1.34", default-features = false }
+
 [dev-dependencies]
 tempfile = "3"
 

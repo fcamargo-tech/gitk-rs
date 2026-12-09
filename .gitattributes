@@ -1,3 +1,4 @@
 # The application icons are kept in Git LFS. (A checkout without LFS builds,
-# but without the window icon: see `ui::window_icon`.)
+# but without the window icon: see `ui::window_icon`, and build.rs on Windows.)
 assets/icons/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets/icons/*.ico filter=lfs diff=lfs merge=lfs -text

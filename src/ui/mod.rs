@@ -134,6 +134,20 @@ pub fn text_font_bold(prefs: &Prefs) -> FontId {
     FontId::new(prefs.text_font_size, FontFamily::Name(MONO_BOLD.into()))
 }
 
+/// Seconds after the start by which Windows has shown the window.
+#[cfg(windows)]
+const WINDOW_THEME_SETTLES: f64 = 1.5;
+
+/// Gives the window frame the `theme`, where the platform draws it in the
+/// window's theme (Windows, Wayland, some X11 window managers; see
+/// `title_bar` for WSLg).
+fn set_window_theme(theme: Theme, ctx: &egui::Context) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(match theme {
+        Theme::Light => egui::SystemTheme::Light,
+        Theme::Dark => egui::SystemTheme::Dark,
+    }));
+}
+
 /// Applies fonts sizes, theme and colours from the preferences when they
 /// change.
 fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
@@ -146,6 +160,17 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
         col.to_array().hash(&mut h);
     }
     let key = h.finish();
+    // On Windows, the title bar takes Windows' theme again as the window
+    // shows, at a moment that varies: so it gets the window's on every frame
+    // of the first moments. (winit also gives it Windows' theme on each
+    // WM_SETTINGCHANGE, as after a change to the PATH. The window's theme
+    // then only half returns, with dark text on the dark bar, so the title
+    // bar is left in Windows' theme then.)
+    #[cfg(windows)]
+    if ctx.input(|i| i.time) < WINDOW_THEME_SETTLES {
+        set_window_theme(app.prefs.theme, ctx);
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
     if app.style_key == Some(key) {
         return;
     }
@@ -156,12 +181,7 @@ fn apply_style(app: &mut GitkApp, ctx: &egui::Context) {
         Theme::Dark => (egui::ThemePreference::Dark, egui::Theme::Dark),
     };
     ctx.set_theme(theme);
-    // The window frame, where the platform draws it in the window's theme
-    // (Windows, Wayland, some X11 window managers; see `title_bar` for WSLg).
-    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(match app.prefs.theme {
-        Theme::Light => egui::SystemTheme::Light,
-        Theme::Dark => egui::SystemTheme::Dark,
-    }));
+    set_window_theme(app.prefs.theme, ctx);
     let ui_size = app.prefs.ui_font_size;
     let text_size = app.prefs.text_font_size;
     let visuals = theme::visuals(app.prefs.theme, &app.prefs.colors);
@@ -266,7 +286,7 @@ impl eframe::App for GitkApp {
             title_bar::window_edges(&ctx, ui.visuals().dark_mode);
         }
         // The window shows once this first frame is painted.
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if std::mem::take(&mut self.report_ready) {
             crate::detach::report_ready();
         }

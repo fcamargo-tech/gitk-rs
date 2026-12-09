@@ -1,5 +1,6 @@
-# Builds the Debian package for a version tag (vX.Y.Z) and publishes it as a
-# GitHub release. The tag must match the version in Cargo.toml.
+# Builds the Debian package and the Windows installer for a version tag
+# (vX.Y.Z) and publishes them as a GitHub release. The tag must match the
+# version in Cargo.toml.
 name: Release
 
 on:
@@ -30,7 +31,6 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
             exit 1
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Lint and test
         run: |
@@ -56,23 +56,82 @@ jobs:
       - name: Build the package
         run: scripts/package-deb.sh
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: target/debian/gitk-rs_*_amd64.deb
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+
+      - name: Lint for Windows
+        run: scripts/package-windows.sh cargo clippy --locked --target x86_64-pc-windows-gnu --all-targets -- -D warnings
+
+      # Cross-compiled with MinGW-w64, packaged with NSIS.
+      - name: Build the installer
+        run: scripts/package-windows.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: target/windows/gitk-rs_*_x64-setup.exe
+          if-no-files-found: error
+
+  windows-test:
+    # On Windows itself, built with the MSVC toolchain as on a Windows
+    # developer's machine.
+    name: Windows tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+
+      - name: Test
+        run: |
+          rustup toolchain install 1.100 --profile minimal
+          cargo +1.100 test --locked
+
+  publish:
+    name: Publish the release
+    needs: [deb, windows, windows-test]
+    runs-on: ubuntu-24.04
+    steps:
+      # For the release notes.
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        working-directory: target/debian
+        working-directory: dist
         run: |
           deb="$(basename "$(ls gitk-rs_*_amd64.deb)")"
+          setup="$(basename "$(ls gitk-rs_*_x64-setup.exe)")"
           sha256sum "$deb" > "$deb.sha256"
+          sha256sum "$setup" > "$setup.sha256"
+          files=("$deb" "$deb.sha256" "$setup" "$setup.sha256")
           tag="$GITHUB_REF_NAME"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$tag" "$deb" "$deb.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$tag" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
             exit 0
           fi
           sed -e "s|@REPOSITORY@|$GITHUB_REPOSITORY|g" -e "s|@TAG@|$tag|g" \
               -e "s|@DEB@|$deb|g" -e "s|@SHA256@|$(cut -d ' ' -f 1 "$deb.sha256")|g" \
+              -e "s|@SETUP@|$setup|g" -e "s|@SETUP_SHA256@|$(cut -d ' ' -f 1 "$setup.sha256")|g" \
               "$GITHUB_WORKSPACE/.github/release-notes.md" > notes.md
           prerelease=()
           case "$tag" in *-*) prerelease=(--prerelease) ;; esac
-          gh release create "$tag" "$deb" "$deb.sha256" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "gitk-rs $VERSION" --notes-file notes.md \
+          gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "gitk-rs ${tag#v}" --notes-file notes.md \
               --generate-notes "${prerelease[@]}"

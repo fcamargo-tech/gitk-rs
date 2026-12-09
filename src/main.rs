@@ -1,11 +1,16 @@
 //! gitk-rs: a Rust rewrite of gitk, the git repository browser, with an
 //! egui user interface.
 
+// On Windows, gitk-rs.exe has no console window: terminals run its console
+// twin, gitk-rs.com (see `detach`). Debug builds keep the console, for the
+// log.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app;
 #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
 mod backend;
 mod cli;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 mod detach;
 mod details;
 mod find;
@@ -14,6 +19,7 @@ mod graph;
 mod placement;
 mod settings;
 mod split;
+mod startup;
 mod store;
 mod ui;
 mod update;
@@ -37,15 +43,15 @@ fn main() -> ExitCode {
     let mut cli = match cli::parse(std::env::args().skip(1)) {
         Ok(cli::Action::Run(cli)) => cli,
         Ok(cli::Action::Help) => {
-            print!("{}", cli::USAGE);
+            startup::info(cli::USAGE);
             return ExitCode::SUCCESS;
         }
         Ok(cli::Action::Version) => {
-            println!("gitk-rs {}", env!("CARGO_PKG_VERSION"));
+            startup::info(&format!("gitk-rs {}\n", env!("CARGO_PKG_VERSION")));
             return ExitCode::SUCCESS;
         }
         Err(e) => {
-            eprintln!("gitk-rs: {e}\n\n{}", cli::USAGE);
+            startup::error(&format!("{e}\n\n{}", cli::USAGE));
             return ExitCode::from(2);
         }
     };
@@ -59,6 +65,14 @@ fn main() -> ExitCode {
             return code;
         }
     }
+    // Started without a console (from Explorer, say), nothing waits.
+    #[cfg(windows)]
+    if !cli.foreground
+        && startup::has_output()
+        && let Some(code) = detach::start(&[])
+    {
+        return code;
+    }
     #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
     backend::prefer_software_gl();
     // Where the window goes. Under WSLg this asks Windows, which takes a
@@ -68,19 +82,8 @@ fn main() -> ExitCode {
         .then(|| placement::Probe::start(backend::is_wslg()))
         .flatten();
 
-    let cwd = match std::env::current_dir() {
-        Ok(d) => d,
-        Err(e) => {
-            eprintln!("gitk-rs: cannot determine the current directory: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    let repo = match git::Repo::discover(&cwd) {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("gitk-rs: cannot find a git repository: {e}");
-            return ExitCode::FAILURE;
-        }
+    let Some(repo) = startup::open_repository(cli.cd.as_deref()) else {
+        return ExitCode::FAILURE;
     };
     cli.detect_paths(&repo);
 
@@ -103,29 +106,13 @@ fn main() -> ExitCode {
     if own_title_bar {
         viewport = viewport.with_decorations(false).with_transparent(rim);
     }
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    let (viewport, desktop, placement) = place_on_x11(probe, &saved, viewport);
+    #[cfg(not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))))]
+    let (desktop, placement) = (placement::Desktop::default(), None);
     // Without an X11 desktop to place the window on, eframe restores what
     // it can (the size on Wayland, also the position on Windows and macOS).
-    let mut persist_window = true;
-    let mut desktop = placement::Desktop::default();
-    let mut placement = None;
-    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
-    if let Some(probe) = probe {
-        desktop = probe.finish();
-        let p = placement::place(&saved, &desktop.monitors, desktop.origin);
-        log::debug!("placing the window: {p:?}");
-        // winit turns the size into pixels with the scale of the monitor
-        // the window lands on, but the position with the scale it guesses
-        // for the new window. (A maximized window is maximized once there:
-        // see `Tracker::maximize_now`.)
-        viewport = viewport.with_inner_size([p.size.0 as f32 / p.scale, p.size.1 as f32 / p.scale]);
-        if let Some((x, y)) = p.pos {
-            let scale = desktop.scale.unwrap_or(p.scale);
-            viewport = viewport.with_position([x as f32 / scale, y as f32 / scale]);
-        }
-        placement = Some(p);
-        persist_window = false;
-        placement::forget_eframe_window(APP_ID);
-    }
+    let persist_window = placement.is_none();
     let mut tracker = placement::Tracker::new(saved, desktop.monitors, placement.as_ref());
     if own_title_bar {
         tracker.set_undecorated();
@@ -158,8 +145,40 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("gitk-rs: {e}");
+            startup::error(&e.to_string());
             ExitCode::FAILURE
         }
     }
+}
+
+/// Places the window on the X11 desktop of `probe`, if there is one, from
+/// the `saved` state. Returns the `viewport` to open, the desktop and the
+/// placement.
+#[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+fn place_on_x11(
+    probe: Option<placement::Probe>,
+    saved: &placement::WindowState,
+    mut viewport: egui::ViewportBuilder,
+) -> (
+    egui::ViewportBuilder,
+    placement::Desktop,
+    Option<placement::Placement>,
+) {
+    let Some(probe) = probe else {
+        return (viewport, placement::Desktop::default(), None);
+    };
+    let desktop = probe.finish();
+    let p = placement::place(saved, &desktop.monitors, desktop.origin);
+    log::debug!("placing the window: {p:?}");
+    // winit turns the size into pixels with the scale of the monitor the
+    // window lands on, but the position with the scale it guesses for the
+    // new window. (A maximized window is maximized once there: see
+    // `Tracker::maximize_now`.)
+    viewport = viewport.with_inner_size([p.size.0 as f32 / p.scale, p.size.1 as f32 / p.scale]);
+    if let Some((x, y)) = p.pos {
+        let scale = desktop.scale.unwrap_or(p.scale);
+        viewport = viewport.with_position([x as f32 / scale, y as f32 / scale]);
+    }
+    placement::forget_eframe_window(APP_ID);
+    (viewport, desktop, Some(p))
 }

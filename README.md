@@ -31,8 +31,9 @@ gitk-rs [<options>] [<revision range>] [--] [<path>...]
 
 Options go to `git log` (`--all`, `--since=2.weeks`, `--author=…`, `-n 100`,
 `v1.0..v2.0`, `--merge`, `--bisect`, …). gitk-rs itself also understands
-`--argscmd=<cmd>`, `--select-commit=<ref>`, `--foreground`, `-h/--help` and
-`-V/--version`. Set `RUST_LOG=debug` for diagnostic logging.
+`--argscmd=<cmd>`, `--select-commit=<ref>`, `--cd=<dir>` (run as if started
+in `<dir>`), `--foreground`, `-h/--help` and `-V/--version`. Set
+`RUST_LOG=debug` for diagnostic logging.
 
 Started from a terminal, gitk-rs gives the prompt back once its window is up
 (or, if it cannot start, after its error, with a non-zero exit status), so no
@@ -113,7 +114,8 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   that monitor's scale; if the monitor it was closed on is gone, it opens
   centred. The panes keep their share of the window when it is resized.
   Positions can be chosen on X11 (and WSLg) only: on Wayland the compositor
-  places windows.
+  places windows, and on Windows and macOS the window opens where it was
+  closed.
 - **Key bindings**: all of gitk's (Help → Key bindings), for example
   `p/n`, `j/k`, `z/x`, `b/f`, `Space`, `/`, `Ctrl-F`, `Ctrl-S`, `F5`, `F4`.
 - **Updates**: Help → Check for updates asks GitHub for the latest release
@@ -134,11 +136,11 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
 ## Building
 
 gitk-rs needs Rust 1.100 or newer (edition 2024) and `git` on the `PATH` at
-run time. The application icon's PNGs (`assets/icons/hicolor`) are in Git
-LFS: without `git lfs`, a checkout has pointer files instead, and gitk-rs
-builds without a window icon (and the icon test fails).
-`assets/icons/make-icons.py` draws the icon and renders the PNGs with
-[resvg](https://github.com/linebender/resvg).
+run time. The application icon's files (the PNGs in `assets/icons/hicolor`
+and the Windows icon `assets/icons/gitk-rs.ico`) are in Git LFS: without
+`git lfs`, a checkout has pointer files instead, and gitk-rs builds without
+an icon (and the icon test fails). `assets/icons/make-icons.py` draws the
+icon and renders the PNGs with [resvg](https://github.com/linebender/resvg).
 
 ```sh
 cargo build --release
@@ -154,6 +156,8 @@ make check            # rustfmt, clippy and tests
 make run ARGS=--all   # build and open the GUI on the host display
 make deb              # Debian package in target/debian/
 make install          # build the Debian package and install it with apt
+make windows          # Windows installer in target/windows/
+make check-windows    # clippy for Windows
 ```
 
 On Linux the build needs nothing beyond a C toolchain. At run time it uses
@@ -253,6 +257,58 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 - Removing gitk-rs removes the diversions and puts the Tcl/Tk gitk back at
   `/usr/bin/gitk`.
 
+### Windows installer
+
+```sh
+scripts/package-windows.sh    # or: make windows
+```
+
+The script cross-compiles gitk-rs for `x86_64-pc-windows-gnu` with MinGW-w64
+in a container (`packaging/windows/Dockerfile`), so the host needs only
+Docker, and builds `target/windows/gitk-rs_0.6.0_x64-setup.exe` with NSIS
+(`packaging/windows/gitk-rs.nsi`). `scripts/package-windows.sh <command>`
+runs a command in that container instead; `make check-windows` runs clippy
+for Windows that way. The release workflow also runs the tests on Windows,
+built with the MSVC toolchain. `build.rs` gives the Windows program its icon,
+version information and manifest (per-monitor DPI awareness, long paths,
+Windows 10 or later).
+
+The installer needs 64-bit Windows 10 or later, and warns if `git` is not on
+the `PATH` ([Git for Windows](https://git-scm.com/download/win) puts it
+there). It installs for the current user, without administrator rights, in
+`%LOCALAPPDATA%\Programs\gitk-rs`. Its optional parts, all selected by
+default, are:
+
+- a Start menu shortcut. Started without a console, gitk-rs asks for a
+  repository with a folder chooser, and shows its messages in message boxes;
+- "Open gitk-rs here" in Explorer's menus of a folder and of a folder's
+  background (on Windows 11, under "Show more options"). It runs
+  `gitk-rs.exe --cd=<folder>`;
+- the program's folder on the user's `PATH`, so that `gitk-rs` works in
+  terminals opened after the installation.
+
+Uninstall gitk-rs in Settings → Apps. The preferences and views, in
+`%APPDATA%\gitk-rs`, are kept.
+
+The program is installed twice. `gitk-rs.exe` is a GUI program, which
+Windows starts without a console window. `gitk-rs.com` is the same program
+marked as a console program, and cmd and PowerShell run it when `gitk-rs` is
+typed, as they prefer `.com` to `.exe`. It prints the help, the version and
+errors in the terminal, starts `gitk-rs.exe` and returns once the window is
+up, or with the exit status of a failed start. `gitk-rs.exe` started with an
+error output (from Git Bash, for example) does the same.
+
+On Windows:
+
+- gitk-rs needs OpenGL 2.0 or later from the graphics driver. Windows' own
+  OpenGL (in virtual machines without a graphics driver, for example) is
+  1.1, and the window does not open.
+- The title bar follows gitk-rs's theme. If Windows' settings change while
+  gitk-rs runs, it can take Windows' app theme instead, until the theme is
+  switched in View → Theme.
+- The installer is not signed, so SmartScreen warns about an unknown
+  publisher ("More info", then "Run anyway").
+
 ## Code layout
 
 | Path | Contents |
@@ -270,8 +326,11 @@ It is a drop-in replacement for gitk (`Provides: gitk`):
 | `src/app/staging.rs` | The staging view's state and actions |
 | `src/ui/` | egui rendering: commit list, toolbars, details view (unified and side by side), file list, staging view, menus, the WSLg title bar, keys, the shared dialog frame and the dialogs |
 | `src/update.rs` | Help → Check for updates: the newest release on GitHub |
+| `src/startup.rs`, `src/detach/` | Starting: messages and the repository chooser without a console (Windows), and returning to the shell once the window is up (Unix, Windows) |
+| `build.rs` | The Windows program's icon, version information and manifest |
 | `packaging/` | Debian packaging: build image, copyright file, man page, desktop entry |
-| `assets/icons/` | The application icon: `make-icons.py` draws it as SVG and renders the PNGs of the hicolor sizes (Git LFS) |
+| `packaging/windows/` | The Windows build image, the NSIS installer script, the program's manifest and the installer's `PATH` script |
+| `assets/icons/` | The application icon: `make-icons.py` draws it as SVG and renders the PNGs of the hicolor sizes and the Windows icon (Git LFS) |
 
 Background work (log loading, diffs, near tags, git find, git commands) runs on
 threads and reports to the UI thread through a channel. A newer request
