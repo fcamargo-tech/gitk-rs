@@ -182,6 +182,7 @@ impl Repo {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        hide_console_window(&mut cmd);
         let mut child = cmd.spawn().map_err(GitError::Spawn)?;
         // Reap the child in the background so it does not linger as a zombie.
         std::thread::spawn(move || child.wait());
@@ -234,15 +235,17 @@ fn describe(cmd: &Command) -> String {
     s
 }
 
+/// On Windows, keeps a console program (git, or the command of `--argscmd`)
+/// from opening a console window. (A GUI program is not affected.)
 #[cfg(windows)]
-fn hide_console_window(cmd: &mut Command) {
+pub(crate) fn hide_console_window(cmd: &mut Command) {
     use std::os::windows::process::CommandExt as _;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     cmd.creation_flags(CREATE_NO_WINDOW);
 }
 
 #[cfg(not(windows))]
-fn hide_console_window(_cmd: &mut Command) {}
+pub(crate) fn hide_console_window(_cmd: &mut Command) {}
 
 /// Undoes git's C-style quoting of paths (`"a/foo\tbar"`), returning the input
 /// unchanged if it is not quoted.

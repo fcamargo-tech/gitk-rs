@@ -770,7 +770,10 @@ diff --git a/f b/f
             .unwrap();
         let part = patch.select(|_, l| l == line, true).unwrap();
         apply(&repo, &part, Apply::Discard).unwrap();
-        let now = std::fs::read_to_string(&path).unwrap();
+        // With core.autocrlf (Git for Windows sets it), git writes CRLF.
+        let now = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\r\n", "\n");
         assert!(now.contains("line 5\nmore\nline 6"), "{now}");
 
         let st = status(&repo, false).unwrap();

@@ -113,12 +113,13 @@ fn run_args_cmd(repo: &Repo, cmd: &str) -> Result<Vec<String>> {
     } else {
         ("sh", "-c")
     };
-    let output = std::process::Command::new(shell)
+    let mut command = std::process::Command::new(shell);
+    command
         .args([flag, cmd])
         .current_dir(repo.cwd())
-        .stdin(Stdio::null())
-        .output()
-        .map_err(GitError::Spawn)?;
+        .stdin(Stdio::null());
+    super::hide_console_window(&mut command);
+    let output = command.output().map_err(GitError::Spawn)?;
     if !output.status.success() {
         return Err(GitError::Failed {
             command: cmd.to_owned(),

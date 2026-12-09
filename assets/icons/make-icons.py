@@ -8,7 +8,7 @@ writes the scalable icon, hicolor/scalable/apps/gitk-rs.svg, and renders the
 PNGs of the hicolor sizes from it with resvg (https://github.com/linebender/resvg;
 set RESVG to run another command). Below 48 px the graph is drawn without its
 nodes, with lines of at least a pixel, and the tile has no rim and a margin
-of one pixel.
+of one pixel. The Windows icon, gitk-rs.ico, holds the PNGs up to 256 px.
 
 The drawing was traced from a 2048 px picture, which is the unit here; the
 origin is its centre.
@@ -16,6 +16,7 @@ origin is its centre.
 import math
 import os
 import pathlib
+import struct
 import subprocess
 import tempfile
 
@@ -47,6 +48,9 @@ LEVEL = 89
 BC_K1, BC_ANGLE, BC_K2, CE_K1, CE_K2 = 174.14, 7.77, 183.0, 190.82, 217.54
 
 SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
+
+# The sizes in the Windows icon (256 px is the largest it can hold).
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
 def small(size, scale=1.0):
@@ -169,6 +173,20 @@ def svg(d, size):
 '''
 
 
+def write_ico(hicolor, ico):
+    """Writes the Windows icon `ico` from the PNGs in `hicolor`, which it
+    holds as they are (Windows reads PNG icons since Vista)."""
+    pngs = [(hicolor / f'{size}x{size}/apps/gitk-rs.png').read_bytes() for size in ICO_SIZES]
+    # ICONDIR, then an ICONDIRENTRY per image (a size of 256 is written 0).
+    header = struct.pack('<HHH', 0, 1, len(pngs))
+    offset = len(header) + 16 * len(pngs)
+    entries = b''
+    for size, png in zip(ICO_SIZES, pngs):
+        entries += struct.pack('<BBBBHHII', size % 256, size % 256, 0, 0, 1, 32, len(png), offset)
+        offset += len(png)
+    ico.write_bytes(header + entries + b''.join(pngs))
+
+
 def main():
     here = pathlib.Path(__file__).resolve().parent / 'hicolor'
     resvg = os.environ.get('RESVG', 'resvg').split()
@@ -183,6 +201,9 @@ def main():
             png.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run([*resvg, '-w', str(size), '-h', str(size), str(source), str(png)], check=True)
             print(png.relative_to(here.parent))
+    ico = here.parent / 'gitk-rs.ico'
+    write_ico(here, ico)
+    print(ico.relative_to(here.parent))
 
 
 if __name__ == '__main__':

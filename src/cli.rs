@@ -1,7 +1,7 @@
 //! Command line handling. Like gitk, almost everything is passed through to
 //! `git log`; only a few options are interpreted by gitk-rs itself.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::git::Repo;
 
@@ -17,6 +17,7 @@ Options are passed to `git log` (e.g. --all, --since=2.weeks, --author=NAME,
                           output (one argument per line) is added to the
                           `git log` arguments.
   --select-commit=<ref>   Select the given commit after loading.
+  --cd=<dir>              Run as if started in <dir>.
   --foreground            Stay attached to the terminal until the window
                           is closed (by default gitk-rs returns to the
                           shell once its window is up).
@@ -27,9 +28,13 @@ Environment: RUST_LOG=debug enables diagnostic logging.
 ";
 
 /// The argument with which gitk-rs starts itself to run in the background:
-/// the copy runs in the foreground, and reports on its standard input when
-/// its window is up (see `crate::detach`). Not for users.
+/// the copy runs in the foreground, and reports when its window is up (see
+/// `crate::detach`): on its standard input, a socket, on Unix, and on its
+/// standard output, a pipe, on Windows. Not for users.
+#[cfg(not(windows))]
 pub const READY_ARG: &str = "--report-ready-on-stdin";
+#[cfg(windows)]
+pub const READY_ARG: &str = "--report-ready-on-stdout";
 
 /// Parsed command line.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -40,6 +45,8 @@ pub struct Cli {
     pub paths: Vec<String>,
     pub select_commit: Option<String>,
     pub args_cmd: Option<String>,
+    /// The directory to run in (`--cd`), instead of the current one.
+    pub cd: Option<PathBuf>,
     /// Run attached to the terminal (`--foreground`), not in the background.
     pub foreground: bool,
     /// Started by gitk-rs to run in the background ([`READY_ARG`]): report
@@ -72,7 +79,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Action, String> {
                 cli.foreground = true;
                 cli.report_ready = true;
             }
-            "--argscmd" | "--select-commit" => {
+            "--argscmd" | "--select-commit" | "--cd" => {
                 return Err(format!("{arg} requires a value: use {arg}=<value>"));
             }
             _ => {
@@ -80,6 +87,8 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Action, String> {
                     cli.args_cmd = Some(v.to_owned());
                 } else if let Some(v) = arg.strip_prefix("--select-commit=") {
                     cli.select_commit = Some(v.to_owned());
+                } else if let Some(v) = arg.strip_prefix("--cd=") {
+                    cli.cd = Some(PathBuf::from(v));
                 } else {
                     cli.args.push(arg);
                 }
@@ -164,6 +173,16 @@ mod tests {
         };
         assert!(cli.foreground && cli.report_ready);
         assert_eq!(cli.paths, ["--foreground"], "a path after --");
+    }
+
+    #[test]
+    fn directory_option() {
+        let Action::Run(cli) = run(&["--cd=C:\\repo\\.", "--all"]) else {
+            panic!("expected Run");
+        };
+        assert_eq!(cli.cd, Some(PathBuf::from("C:\\repo\\.")));
+        assert_eq!(cli.args, ["--all"]);
+        assert!(parse(["--cd".to_owned()]).is_err(), "needs =<dir>");
     }
 
     #[test]

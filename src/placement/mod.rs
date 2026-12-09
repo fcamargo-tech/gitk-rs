@@ -15,6 +15,13 @@
 //!
 //! Positions can only be chosen on X11 (including WSLg). On Wayland the
 //! compositor places windows itself, usually on the monitor with the focus.
+//! On Windows and macOS, eframe puts the window back where it was.
+
+// Without X11, only the pane layout and the window's size are tracked here.
+#![cfg_attr(
+    not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))),
+    allow(dead_code)
+)]
 
 #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
 pub mod wslg;
