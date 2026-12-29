@@ -227,7 +227,7 @@ The image also contains Xvfb, xdotool and ImageMagick for headless UI checks
 
 ```sh
 scripts/package-deb.sh
-sudo apt install ./target/debian/gitk-rs_0.7.1-1_amd64.deb
+sudo apt install ./target/debian/gitk-rs_0.7.2-1_amd64.deb
 ```
 
 `make install` does both. The script runs [cargo-deb](https://lib.rs/crates/cargo-deb) in a container
@@ -266,7 +266,7 @@ scripts/package-windows.sh    # or: make windows
 
 The script cross-compiles gitk-rs for `x86_64-pc-windows-gnu` with MinGW-w64
 in a container (`packaging/windows/Dockerfile`), so the host needs only
-Docker, and builds `target/windows/gitk-rs_0.7.1_x64-setup.exe` with NSIS
+Docker, and builds `target/windows/gitk-rs_0.7.2_x64-setup.exe` with NSIS
 (`packaging/windows/gitk-rs.nsi`). `scripts/package-windows.sh <command>`
 runs a command in that container instead; `make check-windows` runs clippy
 for Windows that way. The release workflow also runs the tests on Windows,
