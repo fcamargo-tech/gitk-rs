@@ -19,6 +19,9 @@ const BUTTON_WIDTH: f32 = 46.0;
 /// Height of the title bar.
 const HEIGHT: f32 = 32.0;
 
+/// The space kept clear on each side of the title.
+const TITLE_MARGIN: f32 = 12.0;
+
 /// The space between the window's edges and the panes (where the edges
 /// that resize the window are).
 const CLEARANCE: f32 = 6.0;
@@ -221,7 +224,7 @@ pub fn rest_of_menu_bar(ui: &mut Ui, title: &str) {
 /// The title, centred in the window if there is room, else in the space
 /// left; shortened with "…" if needed. Dimmed while the window is inactive.
 fn paint_title(ui: &Ui, title: &str, bar: Rect, space: Rect) {
-    let room = (space.width() - 24.0).max(0.0);
+    let room = (space.width() - 2.0 * TITLE_MARGIN).max(0.0);
     let visuals = ui.visuals();
     let focused = ui.ctx().input(|i| i.viewport().focused.unwrap_or(true));
     let color = if focused {
@@ -233,15 +236,20 @@ fn paint_title(ui: &Ui, title: &str, bar: Rect, space: Rect) {
     let mut job = LayoutJob::simple_singleline(title.to_owned(), font, color);
     job.wrap = egui::text::TextWrapping::truncate_at_width(room);
     let galley = ui.painter().layout_job(job);
-    let width = galley.size().x;
-    let x = (bar.center().x - width / 2.0).clamp(
-        space.min.x + 12.0,
-        (space.max.x - 12.0 - width).max(space.min.x),
-    );
+    let x = title_left(bar.center().x, galley.size().x, space);
     let pos = Pos2::new(x, bar.center().y - galley.size().y / 2.0);
     ui.painter()
         .with_clip_rect(space)
         .galley(pos, galley, color);
+}
+
+/// The left end of a title `width` wide: centred on `centre` as far as
+/// `space` allows, and at the start of `space` if it does not fit (even "…"
+/// may not, between wide menus and the buttons of a narrow window).
+fn title_left(centre: f32, width: f32, space: Rect) -> f32 {
+    let first = space.min.x + TITLE_MARGIN;
+    let last = space.max.x - TITLE_MARGIN - width;
+    (centre - width / 2.0).min(last).max(first)
 }
 
 #[derive(Clone, Copy)]
@@ -459,6 +467,23 @@ mod tests {
         );
         exclude_rim(&mut raw_input);
         raw_input.safe_area_insets.unwrap()
+    }
+
+    #[test]
+    fn the_title_is_centred_as_far_as_there_is_room() {
+        let left = |centre, width, min, max| {
+            let space = Rect::from_min_max(Pos2::new(min, 0.0), Pos2::new(max, HEIGHT));
+            title_left(centre, width, space)
+        };
+        let is = |x: f32, expected: f32| (x - expected).abs() < 1e-3;
+        assert!(is(left(500.0, 200.0, 150.0, 860.0), 400.0), "centred");
+        assert!(is(left(300.0, 200.0, 250.0, 860.0), 262.0), "by the menus");
+        assert!(
+            is(left(500.0, 400.0, 150.0, 660.0), 248.0),
+            "by the buttons"
+        );
+        // No room, not even for "…": from the start of the space.
+        assert!(is(left(160.0, 9.0, 146.875, 160.0), 158.875));
     }
 
     #[test]

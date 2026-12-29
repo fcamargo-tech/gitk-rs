@@ -92,7 +92,7 @@ fn main() -> ExitCode {
         .with_title(format!("gitk: {}", repo.display_name()))
         .with_app_id(APP_ID)
         .with_inner_size(placement::DEFAULT_SIZE)
-        .with_min_inner_size([500.0, 400.0]);
+        .with_min_inner_size(placement::MIN_SIZE);
     if let Some(icon) = ui::window_icon() {
         viewport = viewport.with_icon(icon);
     }
@@ -113,6 +113,8 @@ fn main() -> ExitCode {
     // Without an X11 desktop to place the window on, eframe restores what
     // it can (the size on Wayland, also the position on Windows and macOS).
     let persist_window = placement.is_none();
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    let size = placement.map(|p| p.size);
     let mut tracker = placement::Tracker::new(saved, desktop.monitors, placement.as_ref());
     if own_title_bar {
         tracker.set_undecorated();
@@ -130,18 +132,22 @@ fn main() -> ExitCode {
         event_loop_builder: backend::event_loop_hook(),
         ..Default::default()
     };
-    let result = eframe::run_native(
-        APP_ID,
-        options,
-        Box::new(move |cc| {
-            // (The window shows after the first frame.)
-            #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
-            if rim {
-                ui::title_bar::hide_wslg_shadow(cc);
-            }
-            Ok(Box::new(app::GitkApp::new(cc, repo, &cli, tracker)))
-        }),
-    );
+    let app_creator: eframe::AppCreator<'_> = Box::new(move |cc| {
+        // (The window shows after the first frame.)
+        #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+        if rim {
+            ui::title_bar::hide_wslg_shadow(cc);
+        }
+        Ok(Box::new(app::GitkApp::new(cc, repo, &cli, tracker)))
+    });
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    let result = match size {
+        // Placed on an X11 desktop.
+        Some(size) => placement::keep_size::run(APP_ID, options, size, app_creator),
+        None => eframe::run_native(APP_ID, options, app_creator),
+    };
+    #[cfg(not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))))]
+    let result = eframe::run_native(APP_ID, options, app_creator);
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
@@ -170,13 +176,13 @@ fn place_on_x11(
     let desktop = probe.finish();
     let p = placement::place(saved, &desktop.monitors, desktop.origin);
     log::debug!("placing the window: {p:?}");
-    // winit turns the size into pixels with the scale of the monitor the
-    // window lands on, but the position with the scale it guesses for the
-    // new window. (A maximized window is maximized once there: see
-    // `Tracker::maximize_now`.)
-    viewport = viewport.with_inner_size([p.size.0 as f32 / p.scale, p.size.1 as f32 / p.scale]);
+    // winit turns the size and the position into pixels with the scale it
+    // guesses for the new window, and the window keeps that size where it
+    // lands (see `placement::keep_size`). (A maximized window is maximized
+    // once there: see `Tracker::maximize_now`.)
+    let scale = desktop.scale.unwrap_or(p.scale);
+    viewport = viewport.with_inner_size([p.size.0 as f32 / scale, p.size.1 as f32 / scale]);
     if let Some((x, y)) = p.pos {
-        let scale = desktop.scale.unwrap_or(p.scale);
         viewport = viewport.with_position([x as f32 / scale, y as f32 / scale]);
     }
     placement::forget_eframe_window(APP_ID);
