@@ -24,6 +24,8 @@
 )]
 
 #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+pub mod keep_size;
+#[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
 pub mod wslg;
 #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
 pub mod x11;
@@ -38,6 +40,9 @@ pub const STORAGE_KEY: &str = "gitk-rs/window";
 
 /// Default inner size of the window, in points.
 pub const DEFAULT_SIZE: [f32; 2] = [1200.0, 850.0];
+
+/// Smallest inner size of the window, in points.
+pub const MIN_SIZE: [f32; 2] = [500.0, 400.0];
 
 /// Room left for the window frame (title bar and borders) when fitting a
 /// window into a monitor, in pixels.
@@ -125,10 +130,15 @@ impl WindowState {
         if !(self.scale.is_finite() && (0.25..=8.0).contains(&self.scale)) {
             self.scale = 1.0;
         }
-        self.size = (
-            self.size.0.clamp(100, 32_000),
-            self.size.1.clamp(100, 32_000),
-        );
+        // A window smaller than it can be made was not left so by the user
+        // (gitk-rs 0.7.1 and earlier could shrink it: see `keep_size`):
+        // it opens as if for the first time.
+        let least = MIN_SIZE.map(|v| (v * self.scale.min(1.0)) as i32);
+        if self.size.0 < least[0] || self.size.1 < least[1] {
+            self.size = DEFAULT_SIZE.map(|v| (v * self.scale).round() as i32).into();
+            self.pos = None;
+        }
+        self.size = (self.size.0.min(32_000), self.size.1.min(32_000));
         let fraction = |f: f32, default: f32| {
             if f.is_finite() {
                 f.clamp(0.1, 0.9)
@@ -190,6 +200,8 @@ pub fn place(saved: &WindowState, monitors: &[Monitor], origin: Option<(i32, i32
         let (w, h) = saved.size;
         to_target((w as f32, h as f32), scale / saved.scale)
     };
+    let least = to_target(MIN_SIZE.into(), scale);
+    let saved_size = (saved_size.0.max(least.0), saved_size.1.max(least.1));
     let fits = |(w, h): (i32, i32)| w <= area.w && h + FRAME <= area.h;
     let clamped = |(w, h): (i32, i32)| (w.min(area.w), h.min(area.h - FRAME));
     let fitted = |(w, h): (i32, i32)| (w.min(area.w * 9 / 10), h.min(area.h * 9 / 10 - FRAME));
@@ -327,6 +339,8 @@ pub struct Tracker {
     framing: Option<(i32, i32)>,
     /// The scale factor to wait for before maximizing the window.
     maximize: Option<f32>,
+    /// The scale factor the window's smallest size was last set for.
+    min_size_for: Option<f32>,
     /// The window has no frame: gitk-rs draws its title bar.
     pub undecorated: bool,
     /// The window has a clear rim, which resizes it and shows its shadow:
@@ -353,6 +367,7 @@ impl Tracker {
             placed_at,
             framing: placed_at,
             maximize: placement.filter(|p| p.maximized).map(|p| p.scale),
+            min_size_for: None,
             undecorated: false,
             rim: false,
             hide_on_close: false,
@@ -390,6 +405,14 @@ impl Tracker {
     #[must_use]
     pub fn maximizing(&self) -> bool {
         self.maximize.is_some()
+    }
+
+    /// Whether to set the window's smallest size again: winit keeps it in
+    /// pixels when the scale factor changes.
+    pub fn min_size_outdated(&mut self, info: &egui::ViewportInfo) -> bool {
+        let scale = info.native_pixels_per_point;
+        let before = std::mem::replace(&mut self.min_size_for, scale);
+        before.is_some() && scale.is_some() && before != scale
     }
 
     /// On the first frame: where to move the window if it was not created
@@ -744,6 +767,48 @@ mod tests {
         assert!((s.upper - 0.45).abs() < f32::EPSILON);
         assert!((s.files - 0.9).abs() < f32::EPSILON);
         assert!((s.scale - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_shrunken_window_opens_as_if_for_the_first_time() {
+        let mut saved = WindowState {
+            pos: Some((0, 0)),
+            size: (238, 169),
+            scale: 1.5,
+            monitor: Some(LEFT),
+            ..WindowState::default()
+        };
+        saved.sanitize();
+        let p = place(&saved, &monitors(), Some((100, 100)));
+        assert_eq!(p.size, (1200, 850));
+        assert_eq!(p.pos, Some((360, (1200 - 850 - FRAME) / 2)));
+        // The smallest window the user can make is kept.
+        let mut saved = saved_on_left();
+        saved.size = (500, 400);
+        saved.sanitize();
+        assert_eq!(saved.pos, Some((300, 100)));
+        assert_eq!(saved.size, (500, 400));
+    }
+
+    #[test]
+    fn opens_no_smaller_than_the_smallest_size() {
+        let mut saved = saved_on_left();
+        saved.size = (600, 450);
+        saved.scale = 1.5;
+        // 400x300 points: too small for the other monitor, of scale 1.
+        let p = place(&saved, &monitors(), Some((2500, 300)));
+        assert_eq!(p.size, (500, 400));
+    }
+
+    #[test]
+    fn sets_the_smallest_size_again_for_another_scale() {
+        let mut tracker = Tracker::new(WindowState::default(), monitors(), None);
+        let mut info = window_at(100.0, 100.0);
+        assert!(!tracker.min_size_outdated(&info), "just created with it");
+        assert!(!tracker.min_size_outdated(&info));
+        info.native_pixels_per_point = Some(1.5);
+        assert!(tracker.min_size_outdated(&info));
+        assert!(!tracker.min_size_outdated(&info), "only once");
     }
 
     #[test]

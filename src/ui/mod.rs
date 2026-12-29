@@ -244,6 +244,11 @@ impl eframe::App for GitkApp {
         if let Some(pos) = self.window.misplaced(&viewport, pixels_per_point) {
             ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
         }
+        if self.window.min_size_outdated(&viewport) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(
+                crate::placement::MIN_SIZE.into(),
+            ));
+        }
         if self.window.maximize_now(&viewport) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
         } else if self.window.maximizing() {

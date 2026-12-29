@@ -112,7 +112,8 @@ Started from a terminal, gitk-rs gives the prompt back once its window is up
   pane layout it had when it was closed, as far as they fit there. On another
   monitor it keeps its place relative to the monitor, and its size adjusted to
   that monitor's scale; if the monitor it was closed on is gone, it opens
-  centred. The panes keep their share of the window when it is resized.
+  centred. Moved to a monitor of another scale, it keeps its size in pixels
+  (on X11). The panes keep their share of the window when it is resized.
   Positions can be chosen on X11 (and WSLg) only: on Wayland the compositor
   places windows, and on Windows and macOS the window opens where it was
   closed.
